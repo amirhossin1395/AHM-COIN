@@ -15,8 +15,10 @@
 - Offline economic simulator with an uncapped lifetime-supply assumption and explicit issuance parameters.
 - Local single-process test-chain prototype with SHA-256 block hashing and demonstration proof-of-work.
 - Encrypted Ed25519 wallet keystore prototype using scrypt and AES-256-GCM.
-- Python signed-transaction envelope with Rust Ed25519 verification and in-memory ledger execution (experimental; latest CI pending).
-- Isolated in-memory account-state prototype with explicit genesis allocations, balance checks, sequential nonces, replay rejection, and deterministic 70/30 fee accounting.
+- Python signed-transaction envelope with Rust Ed25519 verification and in-memory ledger execution.
+- Rust ledger snapshot persistence with version and SHA-256 integrity check (not authenticated storage).
+- Rust local CLI for empty-ledger initialization, status, snapshot verification, and signed-transaction application to an already funded state.
+- Isolated account-state prototype with explicit genesis allocations, balance checks, sequential nonces, replay rejection, and deterministic fee accounting.
 - Unit tests and GitHub Actions workflow.
 
 ## Quick start
@@ -50,7 +52,7 @@ python -m unittest discover -s tests -v
 
 ## Important limitations
 
-The current chain is local and single-node. The account-state module is currently isolated: it is not yet committed/replayed from blocks and is not integrated into block validation. There is no peer discovery or synchronization, production consensus, block-level atomic transaction execution, mempool, production mining, smart contracts, production wallet, or block explorer. Do not use this software to hold or transfer real value.
+The current Python chain is local and single-node. The Rust account-state module and CLI are separate from that chain: ledger state is not yet committed/replayed from blocks and is not integrated into block validation. The Rust CLI does not create genesis funds; its apply command requires an already funded ledger snapshot. There is no peer discovery or synchronization, production consensus, block-level atomic transaction execution, mempool, production mining, smart contracts, production wallet, or block explorer. Snapshot checksums detect accidental corruption but do not protect against a malicious file rewrite. Do not use this software to hold or transfer real value.
 
 ## Supply policy
 
