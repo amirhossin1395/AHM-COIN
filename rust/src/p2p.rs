@@ -156,7 +156,13 @@ impl PeerConnection {
     }
 
     pub fn accept(listener: &TcpListener, local: &Handshake) -> Result<Self, P2pError> {
-        let (mut stream, _) = listener.accept()?;
+        let (stream, _) = listener.accept()?;
+        Self::from_stream(stream, local)
+    }
+
+    /// Complete the handshake on an already accepted TCP stream.
+    /// Callers can run this in a bounded worker instead of blocking the accept loop.
+    pub fn from_stream(mut stream: TcpStream, local: &Handshake) -> Result<Self, P2pError> {
         let remote = exchange_handshake(&mut stream, local)?;
         Ok(Self { stream, remote })
     }
