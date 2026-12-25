@@ -25,7 +25,7 @@
 - Experimental TCP peer transport with bounded length-prefixed frames, chain/protocol handshake checks, and localhost ping/pong integration tests; peer identity is not cryptographically authenticated and transport is not encrypted.
 - In-process Rust NodeRuntime connecting the chain executor, mempool, and P2P message handling, including atomic block-batch application and mempool reconciliation.
 - Rust ledger snapshot persistence with version and SHA-256 integrity check (not authenticated storage).
-- Rust CLI for empty-ledger initialization, status, snapshot verification, signed-transaction application, empty chain-archive initialization, bounded-concurrency TCP serving, peer ping/pong, and paginated trusted-peer chain sync.
+- Rust CLI for empty-ledger initialization, status, snapshot verification, signed-transaction application, empty chain-archive initialization, bounded-concurrency TCP serving, peer ping/pong, paginated trusted-peer chain sync, and loopback-only read-only JSON-RPC.
 - Isolated account-state prototype with explicit genesis allocations, balance checks, sequential nonces, replay rejection, and deterministic fee accounting.
 - Standalone C11 byte/checked-arithmetic utilities with tests.
 - Standalone C++20 operational latency-summary utility with tests.
@@ -69,6 +69,14 @@ In another terminal, test a local peer handshake and ping/pong:
 ```bash
 ./rust/target/release/ahmcoin-node ping --peer 127.0.0.1:30333 --node-id node-b
 ```
+
+Start the local read-only JSON-RPC API in another terminal:
+
+```bash
+./rust/target/release/ahmcoin-node rpc --data ./ahmcoin-chain.json --listen 127.0.0.1:30334
+```
+
+The API supports `ahm_chainStatus`, `ahm_blockByHeight`, `ahm_account`, and `ahm_mempoolStatus`. It is loopback-only, unauthenticated, and read-only; see [the JSON-RPC guide](documentation/json-rpc.md).
 
 On Windows, run `rust\target\release\ahmcoin-node.exe` with the same arguments. The daemon uses bounded concurrent workers but remains unauthenticated and experimental; keep it on localhost. See [the node runtime guide](documentation/node-runtime.md).
 
