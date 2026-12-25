@@ -101,3 +101,35 @@ test("mismatched IDs and malformed response envelopes are rejected", async () =>
   );
   await assert.rejects(malformed.getChainStatus(), /invalid or mismatched response/);
 });
+
+test("block hash and transaction lookups call the expanded read-only RPC methods", async () => {
+  const { fetchImpl, calls } = fakeFetch((request) => ({
+    jsonrpc: "2.0",
+    id: request.id,
+    result: request.method === "ahm_blockHashByHeight"
+      ? { height: 0, hash: "00".repeat(32) }
+      : { transaction: {}, status: "pending", block_height: null, block_hash: null },
+  }));
+  const client = new AhmcoinClient("http://127.0.0.1:30334", fetchImpl);
+  const genesis = await client.getBlockHashByHeight(0);
+  assert.equal(genesis.hash, "00".repeat(32));
+  const tx = await client.getTransactionById("tx-123");
+  assert.equal(tx.status, "pending");
+  assert.equal(JSON.parse(calls[0].body).method, "ahm_blockHashByHeight");
+  assert.equal(JSON.parse(calls[1].body).method, "ahm_transactionById");
+  assert.throws(() => client.getBlockByHash("ABC"), TypeError);
+});
+
+test("mempool transaction pages enforce client-side bounds", async () => {
+  const { fetchImpl, calls } = fakeFetch((request) => ({
+    jsonrpc: "2.0",
+    id: request.id,
+    result: { transactions: [], total: 0, offset: request.params.offset, next_offset: null },
+  }));
+  const client = new AhmcoinClient("http://127.0.0.1:30334", fetchImpl);
+  const page = await client.getMempoolTransactions(25, 50);
+  assert.equal(page.offset, 50);
+  assert.deepEqual(JSON.parse(calls[0].body).params, { limit: 25, offset: 50 });
+  assert.throws(() => client.getMempoolTransactions(101), RangeError);
+  assert.throws(() => client.getMempoolTransactions(10, -1), RangeError);
+});
