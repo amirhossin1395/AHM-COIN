@@ -10,10 +10,12 @@ use std::path::Path;
 
 pub mod block;
 pub mod mempool;
+pub mod p2p;
 pub mod signed_transaction;
 pub use signed_transaction::{verify_signed_transaction, SignedTransaction, TransactionError};
 pub use block::{block_hash, Block, BlockError, BlockHeader, BlockStoreError, ChainState};
 pub use mempool::{Mempool, MempoolConfig, MempoolError};
+pub use p2p::{Handshake, P2pError, P2pMessage, PeerConnection};
 
 pub type Amount = u128;
 
