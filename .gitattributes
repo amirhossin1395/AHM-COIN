@@ -8,6 +8,13 @@
 *.cpp linguist-language=C++
 *.hpp linguist-language=C++
 
+# Explicit directory-level overrides for native source files.
+native/c/** linguist-language=C
+native/cpp/** linguist-language=C++
+
+# AHMDev is a custom language not currently defined by GitHub Linguist.
+# It is counted separately by scripts/language_stats.py instead.
+
 # Documentation, generated output, and lockfiles must not distort source-language statistics.
 *.md linguist-documentation
 Cargo.lock linguist-generated
