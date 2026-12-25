@@ -1,0 +1,204 @@
+//! Small integration layer joining local chain execution, the mempool, and P2P messages.
+//! It deliberately does not open sockets or claim to implement network consensus.
+use crate::{
+    Block, BlockError, ChainState, Mempool, MempoolConfig, MempoolError,
+    P2pMessage, SignedTransaction,
+};
+
+pub const MAX_BLOCKS_PER_BATCH: usize = 128;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RuntimeError {
+    Mempool(MempoolError),
+    Block(BlockError),
+    BatchTooLarge,
+}
+
+impl From<MempoolError> for RuntimeError {
+    fn from(value: MempoolError) -> Self { Self::Mempool(value) }
+}
+impl From<BlockError> for RuntimeError {
+    fn from(value: BlockError) -> Self { Self::Block(value) }
+}
+
+/// In-process coordinator. Network I/O is performed by PeerConnection separately;
+/// this type handles messages only after framing and JSON decoding have succeeded.
+#[derive(Debug, Clone)]
+pub struct NodeRuntime {
+    chain: ChainState,
+    mempool: Mempool,
+}
+
+impl NodeRuntime {
+    pub fn new(chain: ChainState, mempool_config: MempoolConfig) -> Self {
+        Self { chain, mempool: Mempool::new(mempool_config) }
+    }
+
+    pub fn chain(&self) -> &ChainState { &self.chain }
+    pub fn mempool(&self) -> &Mempool { &self.mempool }
+
+    pub fn submit_transaction(&mut self, tx: SignedTransaction) -> Result<(), RuntimeError> {
+        self.mempool.admit(self.chain.ledger(), tx)?;
+        Ok(())
+    }
+
+    pub fn select_block_transactions(
+        &self,
+        max_count: usize,
+        max_bytes: usize,
+    ) -> Vec<SignedTransaction> {
+        self.mempool.select_for_block(self.chain.ledger(), max_count, max_bytes)
+    }
+
+    /// Apply one independently validated block and reconcile pending transactions.
+    pub fn apply_block(&mut self, block: &Block) -> Result<String, RuntimeError> {
+        let mut next_chain = self.chain.clone();
+        let hash = next_chain.apply_block(block)?;
+        let included = block.transactions.iter().map(|tx| tx.txid.clone()).collect::<Vec<_>>();
+        let mut next_pool = self.mempool.clone();
+        next_pool.reconcile(next_chain.ledger(), &included);
+        self.chain = next_chain;
+        self.mempool = next_pool;
+        Ok(hash)
+    }
+
+    /// Handle one decoded P2P message. Batch application is atomic across the
+    /// entire batch: if any block is invalid, neither chain nor mempool changes.
+    pub fn handle_message(
+        &mut self,
+        message: P2pMessage,
+    ) -> Result<Option<P2pMessage>, RuntimeError> {
+        match message {
+            P2pMessage::Ping { nonce } => Ok(Some(P2pMessage::Pong { nonce })),
+            P2pMessage::Pong { .. } => Ok(None),
+            P2pMessage::Transaction { transaction } => {
+                self.submit_transaction(transaction)?;
+                Ok(None)
+            }
+            P2pMessage::RequestBlocks { start_height, max_count } => {
+                let count = (max_count as usize).min(MAX_BLOCKS_PER_BATCH);
+                let blocks = self.chain.blocks().iter()
+                    .filter(|block| block.header.height >= start_height.max(1))
+                    .take(count)
+                    .cloned()
+                    .collect();
+                Ok(Some(P2pMessage::BlockBatch { blocks }))
+            }
+            P2pMessage::BlockBatch { blocks } => {
+                if blocks.len() > MAX_BLOCKS_PER_BATCH {
+                    return Err(RuntimeError::BatchTooLarge);
+                }
+                let mut next_chain = self.chain.clone();
+                let mut included = Vec::new();
+                for block in &blocks {
+                    next_chain.apply_block(block)?;
+                    included.extend(block.transactions.iter().map(|tx| tx.txid.clone()));
+                }
+                let mut next_pool = self.mempool.clone();
+                next_pool.reconcile(next_chain.ledger(), &included);
+                self.chain = next_chain;
+                self.mempool = next_pool;
+                Ok(None)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{BlockHeader, Ledger};
+    use crate::signed_transaction::SignedTransaction;
+
+    fn fixture() -> SignedTransaction {
+        serde_json::from_str(include_str!("../../tests/vectors/signed_transaction_v1.json")).unwrap()
+    }
+    fn runtime() -> NodeRuntime {
+        let tx = fixture();
+        let mut ledger = Ledger::new(70).unwrap();
+        ledger.allocate_genesis(&tx.payload.sender, 1_000_000).unwrap();
+        let chain = ChainState::from_genesis(ledger, &"00".repeat(32), 100).unwrap();
+        NodeRuntime::new(chain, MempoolConfig::default())
+    }
+    fn block(runtime: &NodeRuntime, tx: SignedTransaction, height: u64, timestamp: u64) -> Block {
+        Block {
+            header: BlockHeader {
+                height,
+                previous_hash: runtime.chain().tip_hash().to_owned(),
+                timestamp,
+                producer: "ahm1runtimeproducer".into(),
+            },
+            transactions: vec![tx],
+        }
+    }
+
+    #[test]
+    fn ping_is_answered_with_matching_pong() {
+        let mut node = runtime();
+        assert_eq!(
+            node.handle_message(P2pMessage::Ping { nonce: 77 }).unwrap(),
+            Some(P2pMessage::Pong { nonce: 77 })
+        );
+    }
+
+    #[test]
+    fn incoming_signed_transaction_enters_mempool() {
+        let mut node = runtime();
+        node.handle_message(P2pMessage::Transaction { transaction: fixture() }).unwrap();
+        assert_eq!(node.mempool().len(), 1);
+    }
+
+    #[test]
+    fn block_application_removes_included_transaction_from_mempool() {
+        let mut node = runtime();
+        let tx = fixture();
+        node.submit_transaction(tx.clone()).unwrap();
+        let candidate = block(&node, tx, 1, 101);
+        node.apply_block(&candidate).unwrap();
+        assert_eq!(node.chain().height(), 1);
+        assert!(node.mempool().is_empty());
+    }
+
+    #[test]
+    fn block_batch_request_returns_requested_history() {
+        let mut node = runtime();
+        let candidate = block(&node, fixture(), 1, 101);
+        node.apply_block(&candidate).unwrap();
+        let response = node.handle_message(P2pMessage::RequestBlocks {
+            start_height: 1,
+            max_count: 10,
+        }).unwrap();
+        match response {
+            Some(P2pMessage::BlockBatch { blocks }) => {
+                assert_eq!(blocks.len(), 1);
+                assert_eq!(blocks[0], candidate);
+            }
+            other => panic!("unexpected response: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn invalid_block_batch_does_not_partially_advance_chain() {
+        let mut node = runtime();
+        let valid = block(&node, fixture(), 1, 101);
+        let mut invalid = block(&node, fixture(), 2, 102);
+        invalid.header.previous_hash = crate::block::block_hash(&valid).unwrap();
+        invalid.transactions[0].payload.amount += 1;
+        let before = node.chain().clone();
+        assert!(node.handle_message(P2pMessage::BlockBatch {
+            blocks: vec![valid, invalid],
+        }).is_err());
+        assert_eq!(node.chain(), &before);
+    }
+
+    #[test]
+    fn rejects_excessively_large_block_batch_without_mutation() {
+        let mut node = runtime();
+        let blocks = vec![block(&node, fixture(), 1, 101); MAX_BLOCKS_PER_BATCH + 1];
+        assert_eq!(
+            node.handle_message(P2pMessage::BlockBatch { blocks }),
+            Err(RuntimeError::BatchTooLarge)
+        );
+        assert_eq!(node.chain().height(), 0);
+    }
+}
