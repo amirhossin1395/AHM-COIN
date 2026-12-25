@@ -1,3 +1,4 @@
+use ahmcoin_core::rpc;
 use ahmcoin_core::{
     Block, BlockHeader, ChainState, Handshake, Ledger, MempoolConfig, NodeRuntime,
     PeerConnection, PeerManager, P2pMessage, SignedTransaction,
@@ -21,6 +22,7 @@ fn usage() {
     eprintln!("  ahmcoin-node serve --data <chain-archive.json> --listen <127.0.0.1:30333> [--node-id <id>] [--max-peers <1..1024>] [--allow-peer <id> ...]");
     eprintln!("  ahmcoin-node ping --peer <127.0.0.1:30333> [--node-id <id>]");
     eprintln!("  ahmcoin-node sync --data <chain-archive.json> --peer <127.0.0.1:30333> [--node-id <id>]");
+    eprintln!("  ahmcoin-node rpc --data <chain-archive.json> --listen <127.0.0.1:30334>");
     eprintln!("The TCP prototype uses bounded worker threads but still has unauthenticated claimed peer IDs. Keep it on localhost or a trusted private network.");
     eprintln!("This is not a production full node, public mainnet client, or consensus implementation.");
 }
@@ -320,6 +322,22 @@ fn run() -> Result<(), String> {
             println!("Current height: {}", runtime.chain().height());
             println!("Blocks downloaded: {downloaded}");
             println!("Peer identity is not cryptographically authenticated; use only a trusted peer.");
+        }
+        "rpc" => {
+            let data = value(&args, "--data")?;
+            let listen = value(&args, "--listen")?.parse::<SocketAddr>()
+                .map_err(|e| format!("invalid RPC listen address: {e}"))?;
+            if !listen.ip().is_loopback() {
+                return Err("read-only JSON-RPC can bind only to 127.0.0.1 or ::1".into());
+            }
+            let chain = ChainState::load_from_path(&data)
+                .map_err(|e| format!("cannot load chain archive: {e:?}"))?;
+            let mempool_path = PathBuf::from(format!("{data}.mempool.json"));
+            let runtime = NodeRuntime::open_persistent(chain, MempoolConfig::default(), &mempool_path)
+                .map_err(|e| format!("cannot restore persistent mempool: {e:?}"))?;
+            let listener = TcpListener::bind(listen)
+                .map_err(|e| format!("cannot bind RPC listener: {e}"))?;
+            rpc::serve(listener, runtime)?;
         }
         "ping" => {
             let peer_address = value(&args, "--peer")?.parse::<SocketAddr>()
