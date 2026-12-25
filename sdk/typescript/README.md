@@ -9,6 +9,7 @@ cd sdk/typescript
 npm install
 npm run typecheck
 npm run build
+npm test
 ```
 
 ## Example
@@ -36,7 +37,7 @@ console.log(account.balance, account.nonce);
 - `getAccount(address)` → `ahm_account`
 - `getMempoolStatus()` → `ahm_mempoolStatus`
 
-The SDK validates loopback endpoint hosts, request parameters, JSON-RPC response IDs, and error envelopes. It does not expose transaction submission, signing, wallet secrets, or write operations.
+The SDK validates loopback endpoint hosts, request parameters, JSON-RPC response IDs, and error envelopes. Its Node.js test suite covers endpoint restrictions, method/parameter mapping, response-ID matching, and RPC error handling. It does not expose transaction submission, signing, wallet secrets, or write operations.
 
 ## Security and compatibility
 
