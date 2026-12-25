@@ -1,0 +1,13 @@
+{
+  "payload": {
+    "chain_id": "ahmcoin-local-testnet-v0",
+    "sender": "ahm1fe812c12f3ab4ce6ac5db69ac352f906cb1b11ef",
+    "recipient": "ahm1recipient",
+    "amount": 25,
+    "nonce": 0,
+    "fee": 1
+  },
+  "public_key": "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+  "signature": "d05cc43c3ded27bf199dc50d12e5c6f58ec3653b1a97d2e16a185a13e7f208f73f11a68fec8021d2df78dfd07ab73e891cd874cdbed0840d24548d0166f75803",
+  "txid": "4d45d099143e8ee0ab1f8b0efd5c202c2321b46b75801d99e499883724ac8e32"
+}
