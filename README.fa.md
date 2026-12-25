@@ -8,7 +8,7 @@
 **زبان‌ها:** [فارسی](README.fa.md) | [English](README.md)  
 **مخزن:** https://github.com/amirhossin1395/AHM-COIN  
 **مستندات:** [فهرست دو‌زبانه](documentation/README.md) | [پیش‌نویس طراحی اجماع](documentation/fa/consensus-protocol-draft.md) | [مدل تهدید امنیتی](documentation/fa/security-threat-model.md) | [وضعیت شبکه و آمادگی انتشار عمومی](documentation/fa/mainnet-readiness.md) | [راهنمای همگام‌سازی زنجیره](documentation/fa/chain-sync.md)  
-- [رابط JSON-RPC محلی](documentation/fa/json-rpc.md)
+- [رابط JSON-RPC محلی](documentation/fa/json-rpc.md) | [راهنمای SDK تایپ‌اسکریپت](sdk/typescript/README.md)
 **آمار زبان‌های منبع:** [گزارش فارسی](documentation/fa/technology-statistics.md) | [English report](documentation/technology-statistics.md)
 
 > این مخزن شامل نمونه‌های اولیه و اسناد پژوهشی است. AHMCOIN هنوز ارز دیجیتال راه‌اندازی‌شده نیست، برای پول واقعی مناسب نیست و ممیزی مستقل امنیتی، حقوقی یا شرعی را نگذرانده است.
@@ -31,6 +31,7 @@
 - ابزار مستقل C++20 برای خلاصه‌سازی تأخیر عملیاتی همراه با تست.
 - بازرس آرشیو Go فقط‌خواندنی با محدودیت اندازه ورودی، بررسی checksum از نوع SHA-256، گزارش فراداده و تست‌های واحد.
 - اسکریپت‌های توسعه AHMDev 3.0 به فارسی و انگلیسی که با نسخه مشخص و ثابت ابزار در CI بررسی می‌شوند.
+- SDK اولیه و تایپ‌شده TypeScript که با متدهای فعلی JSON-RPC فقط‌خواندنی هماهنگ شده است؛ فقط برای Node.js محلی یا برنامه دسکتاپ، نه مرورگر یا RPC عمومی.
 - بررسی‌های GitHub Actions برای Rust، TypeScript، AHMDev، C11، C++20، Go و به‌روز بودن آمار زبان‌های منبع.
 
 ## شروع سریع
