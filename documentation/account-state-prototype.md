@@ -32,5 +32,5 @@ not a production ledger or consensus implementation.
 ## Run tests
 
 ```bash
-python -m unittest tests.test_account_state -v
+python -m unittest discover -s tests -p 'test_account_state.py' -v
 ```
