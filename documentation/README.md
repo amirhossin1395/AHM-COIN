@@ -1,0 +1,39 @@
+# مستندات AHMCOIN | AHMCOIN Documentation
+
+**زبان‌های رسمی مستندات / Official documentation languages:** فارسی و انگلیسی / Persian and English  
+**کپی‌رایت / Copyright:** C-2026
+
+AHMCOIN یک پروژه پژوهشی و نمونه‌سازی بلاکچین است. اسناد، پیشنهاد طراحی را از قابلیت پیاده‌سازی‌شده جدا می‌کنند. نسخه فارسی و انگلیسی هر سند باید از نظر ساختار، دامنه و وضعیت فنی هماهنگ بمانند.
+
+AHMCOIN is a blockchain research and prototyping project. Documentation distinguishes design proposals from implemented capabilities. Persian and English versions must remain aligned in structure, scope, and technical status.
+
+## راهنمای زبان / Language guide
+
+- [شروع و معرفی فارسی](../README.fa.md)
+- [English project README](../README.md)
+- فایل‌های انگلیسی در پوشه `documentation/` نگهداری می‌شوند.
+- ترجمه‌های فارسی در `documentation/fa/` نگهداری می‌شوند.
+- نام فایل‌ها، کد، فرمان‌ها، شناسه‌ها و اصطلاحات برنامه‌نویسی در هر دو زبان یکسان می‌مانند.
+- هر تغییر در کد یا مشخصات باید هم‌زمان در هر دو زبان مستند شود.
+- در صورت اختلاف نسخه‌ها، وضعیت واقعی کد و تست‌ها مرجع ادعای پیاده‌سازی است.
+
+## فهرست اسناد / Document index
+
+| موضوع | فارسی | English |
+|---|---|---|
+| وضعیت حساب و اعتبارسنجی تراکنش | [فارسی](fa/account-state-prototype.md) | [English](account-state-prototype.md) |
+| اقتصاد اسلامی و توکنومیک | [فارسی](fa/advanced-islamic-tokenomics.md) | [English](advanced-islamic-tokenomics.md) |
+| معماری رقابتی | [فارسی](fa/competitive-architecture.md) | [English](competitive-architecture.md) |
+| شبیه‌ساز اقتصادی | [فارسی](fa/economic-simulator.md) | [English](economic-simulator.md) |
+| نقشه راه قابلیت‌ها | [فارسی](fa/global-crypto-feature-roadmap.md) | [English](global-crypto-feature-roadmap.md) |
+| مدل اقتصادی اسلامی | [فارسی](fa/islamic-economic-model.md) | [English](islamic-economic-model.md) |
+| نود تست‌نت محلی | [فارسی](fa/local-testnet-node.md) | [English](local-testnet-node.md) |
+| آزمایشگاه مهندسی معکوس | [فارسی](fa/reverse-engineering-lab.md) | [English](reverse-engineering-lab.md) |
+| شاخص ارزش‌گذاری | [فارسی](fa/valuation-index-specification.md) | [English](valuation-index-specification.md) |
+| کیف پول و تراکنش امضاشده | [فارسی](fa/wallet-and-signed-transactions.md) | [English](wallet-and-signed-transactions.md) |
+
+## وضعیت صداقت فنی / Technical truthfulness
+
+وجود یک سند به معنی پیاده‌سازی قابلیت نیست. شبکه فعلی نمونه محلی تک‌فرآیندی است؛ ماژول وضعیت حساب هنوز به اجرای بلاک متصل نشده است. هیچ شبکه اصلی، ذخیره واقعی، اوراکل قیمت زنده یا تأییدیه امنیتی/شرعی از این اسناد نتیجه نمی‌شود.
+
+A document does not prove a feature is implemented. The current chain is a local single-process prototype; account state is not yet integrated into block execution. These documents do not establish a mainnet, real reserves, live price oracle, or security/Sharia certification.
