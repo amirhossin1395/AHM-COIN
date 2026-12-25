@@ -2,9 +2,7 @@
 //! The canonical JSON format is intentionally compatible with wallet/crypto.py.
 
 use ed25519_dalek::{Signature, VerifyingKey};
-use serde_json::{Number, Value};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
 
 pub const CHAIN_ID: &str = "ahmcoin-local-testnet-v0";
 
@@ -58,25 +56,49 @@ pub fn address_from_public_key(public_key: &[u8]) -> Result<String, TransactionE
     Ok(format!("ahm1{}", hex_encode(&digest[..20])))
 }
 
-fn canonical_payload(payload: &SignedPayload) -> Result<Vec<u8>, TransactionError> {
-    let mut map = BTreeMap::<String, Value>::new();
-    map.insert("chain_id".into(), Value::String(payload.chain_id.clone()));
-    map.insert("sender".into(), Value::String(payload.sender.clone()));
-    map.insert("recipient".into(), Value::String(payload.recipient.clone()));
-    map.insert("amount".into(), Value::Number(Number::from(payload.amount)));
-    map.insert("nonce".into(), Value::Number(Number::from(payload.nonce)));
-    map.insert("fee".into(), Value::Number(Number::from(payload.fee)));
-    serde_json::to_vec(&map).map_err(|_| TransactionError::InvalidFormat)
+#[derive(serde::Serialize)]
+struct CanonicalPayload<'a> {
+    amount: u128,
+    chain_id: &'a str,
+    fee: u128,
+    nonce: u64,
+    recipient: &'a str,
+    sender: &'a str,
 }
 
-fn canonical_txid_body(tx: &SignedTransaction) -> Result<Vec<u8>, TransactionError> {
-    let payload: Value = serde_json::from_slice(&canonical_payload(&tx.payload)?)
-        .map_err(|_| TransactionError::InvalidFormat)?;
-    let mut outer = BTreeMap::<String, Value>::new();
-    outer.insert("payload".into(), payload);
-    outer.insert("public_key".into(), Value::String(tx.public_key.clone()));
-    outer.insert("signature".into(), Value::String(tx.signature.clone()));
-    serde_json::to_vec(&outer).map_err(|_| TransactionError::InvalidFormat)
+#[derive(serde::Serialize)]
+struct CanonicalTransaction<'a> {
+    payload: CanonicalPayload<'a>,
+    public_key: &'a str,
+    signature: &'a str,
+}
+
+pub(crate) fn canonical_payload(payload: &SignedPayload) -> Result<Vec<u8>, TransactionError> {
+    let canonical = CanonicalPayload {
+        amount: payload.amount,
+        chain_id: &payload.chain_id,
+        fee: payload.fee,
+        nonce: payload.nonce,
+        recipient: &payload.recipient,
+        sender: &payload.sender,
+    };
+    serde_json::to_vec(&canonical).map_err(|_| TransactionError::InvalidFormat)
+}
+
+pub(crate) fn canonical_txid_body(tx: &SignedTransaction) -> Result<Vec<u8>, TransactionError> {
+    let canonical = CanonicalTransaction {
+        payload: CanonicalPayload {
+            amount: tx.payload.amount,
+            chain_id: &tx.payload.chain_id,
+            fee: tx.payload.fee,
+            nonce: tx.payload.nonce,
+            recipient: &tx.payload.recipient,
+            sender: &tx.payload.sender,
+        },
+        public_key: &tx.public_key,
+        signature: &tx.signature,
+    };
+    serde_json::to_vec(&canonical).map_err(|_| TransactionError::InvalidFormat)
 }
 
 /// Verify chain domain, public-key/address binding, Ed25519 signature and txid.
@@ -107,8 +129,7 @@ pub fn verify_signed_transaction(tx: &SignedTransaction) -> Result<(), Transacti
 mod tests {
     use super::*;
     use ed25519_dalek::{Signer, SigningKey};
-
-    pub(super) fn hex_encode_for_test(bytes: &[u8]) -> String { super::hex_encode(bytes) }
+    use crate::{Ledger, StateError};
 
     fn make_signed() -> SignedTransaction {
         let signing = SigningKey::from_bytes(&[7u8; 32]);
@@ -150,27 +171,15 @@ mod tests {
             nonce: 0,
             fee: 10,
         };
-        // Build canonical JSON with the same sorted-key format as the wallet.
-        let mut fields = BTreeMap::<String, serde_json::Value>::new();
-        fields.insert("chain_id".into(), serde_json::Value::String(payload.chain_id.clone()));
-        fields.insert("sender".into(), serde_json::Value::String(payload.sender.clone()));
-        fields.insert("recipient".into(), serde_json::Value::String(payload.recipient.clone()));
-        fields.insert("amount".into(), serde_json::Value::Number(payload.amount.into()));
-        fields.insert("nonce".into(), serde_json::Value::Number(payload.nonce.into()));
-        fields.insert("fee".into(), serde_json::Value::Number(payload.fee.into()));
-        let message = serde_json::to_vec(&fields).unwrap();
+        let message = canonical_payload(&payload).unwrap();
         let signature = signing.sign(&message);
         let mut tx = SignedTransaction {
             payload,
-            public_key: crate::signed_transaction::tests::hex_encode_for_test(&public),
-            signature: crate::signed_transaction::tests::hex_encode_for_test(&signature.to_bytes()),
+            public_key: hex_encode(&public),
+            signature: hex_encode(&signature.to_bytes()),
             txid: String::new(),
         };
-        let mut body = BTreeMap::<String, serde_json::Value>::new();
-        body.insert("payload".into(), serde_json::to_value(&tx.payload).unwrap());
-        body.insert("public_key".into(), serde_json::Value::String(tx.public_key.clone()));
-        body.insert("signature".into(), serde_json::Value::String(tx.signature.clone()));
-        tx.txid = format!("{:x}", sha2::Sha256::digest(serde_json::to_vec(&body).unwrap()));
+        tx.txid = hex_encode(&Sha256::digest(canonical_txid_body(&tx).unwrap()));
 
         let miner = "ahm1miner";
         let mut ledger = Ledger::new(70).unwrap();
