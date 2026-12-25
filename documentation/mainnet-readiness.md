@@ -13,7 +13,7 @@ This document is the authoritative implementation-status ledger for networking a
 - Versioned mempool snapshot persistence, chain-ID/checksum validation, runtime startup recovery, and persistence on accepted local/P2P transactions.
 - Bounded TCP framing, protocol/chain-domain handshake, peer-count limit, claimed-ID allowlist, and bounded concurrent peer workers.
 - One-shot, paginated append-only sync from a manually selected trusted peer; blocks are validated locally before archive persistence.
-- Initial TypeScript SDK aligned with the implemented JSON-RPC methods, loopback endpoint checks, and response-ID validation; typecheck/build in CI.
+- Initial TypeScript SDK aligned with the implemented JSON-RPC methods, loopback endpoint checks, and response-ID validation; typecheck, build, and unit tests in CI.
 - Experimental read-only JSON-RPC on loopback only: chain status, block-by-height, bounded block-range pagination, account, and mempool status; strict HTTP parser, browser-Origin rejection, and JSON-RPC notification/ID validation.
 - CI coverage for Rust, TypeScript, Go, C/C++, AHMDev, and Python workflows.
 
