@@ -19,7 +19,7 @@
 - Encrypted Ed25519 wallet keystore prototype using scrypt and AES-256-GCM.
 - Python signed-transaction envelope with Rust Ed25519 verification and in-memory ledger execution.
 - Atomic ordered batches of signed transactions: a failed transaction leaves the entire staged ledger unchanged.
-- Deterministic local Rust block execution with parent/height/time checks, ordered signed-transaction execution, SHA-256 block IDs, and atomic tip/ledger updates.
+- Deterministic local Rust block execution with parent/height/time checks, ordered signed-transaction execution, versioned canonical block bytes (`AHMCOIN_BLOCK_V1`), SHA-256 block IDs, and atomic tip/ledger updates.
 - Bounded in-memory Rust mempool with signature/domain checks, nonce-aware admission, deterministic local selection, and reconciliation after block inclusion.
 - Experimental TCP peer transport with bounded length-prefixed frames, chain/protocol handshake checks, and localhost ping/pong integration tests; peer identity is not cryptographically authenticated and transport is not encrypted.
 - In-process Rust NodeRuntime connecting the chain executor, mempool, and P2P message handling, including atomic block-batch application and mempool reconciliation.
