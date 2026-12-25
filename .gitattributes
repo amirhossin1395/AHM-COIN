@@ -2,6 +2,7 @@
 *.py linguist-language=Python
 *.rs linguist-language=Rust
 *.ts linguist-language=TypeScript
+*.go linguist-language=Go
 *.tsx linguist-language=TypeScript
 *.c linguist-language=C
 *.h linguist-language=C
