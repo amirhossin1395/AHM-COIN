@@ -46,7 +46,7 @@ fn checksum(bytes: &[u8]) -> String {
 }
 
 /// Save a deterministic snapshot using a temporary file, fsync, and rename.
-pub fn save(path: impl AsRef<Path>, pool: &Mempool, config: MempoolConfig) -> Result<(), MempoolStoreError> {
+pub fn save(path: impl AsRef<Path>, pool: &Mempool) -> Result<(), MempoolStoreError> {
     let path = path.as_ref();
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
@@ -54,6 +54,7 @@ pub fn save(path: impl AsRef<Path>, pool: &Mempool, config: MempoolConfig) -> Re
         }
     }
     let transactions = pool.transactions();
+    let config = pool.config();
     let payload = Payload {
         format_version: FORMAT_VERSION,
         chain_id: crate::signed_transaction::CHAIN_ID.to_owned(),
@@ -154,7 +155,7 @@ mod tests {
         let path = temp_path("mempool-roundtrip");
         let config = MempoolConfig { max_transactions: 17, max_transaction_bytes: 4096 };
         let pool = Mempool::new(config);
-        save(&path, &pool, config).unwrap();
+        save(&path, &pool).unwrap();
         let loaded = load(&path, &Ledger::new(70).unwrap()).unwrap();
         assert!(loaded.is_empty());
         let raw: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
@@ -167,7 +168,7 @@ mod tests {
     fn rejects_modified_snapshot_checksum() {
         let path = temp_path("mempool-corrupt");
         let config = MempoolConfig::default();
-        save(&path, &Mempool::new(config), config).unwrap();
+        save(&path, &Mempool::new(config)).unwrap();
         let mut bytes = std::fs::read(&path).unwrap();
         bytes.push(b' ');
         std::fs::write(&path, bytes).unwrap();
