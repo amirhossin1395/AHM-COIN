@@ -1,0 +1,10 @@
+# Make GitHub Linguist classify the project's actual source files explicitly.
+*.py linguist-language=Python
+*.rs linguist-language=Rust
+*.ts linguist-language=TypeScript
+*.tsx linguist-language=TypeScript
+
+# Documentation, generated output, and lockfiles must not distort source-language statistics.
+*.md linguist-documentation
+Cargo.lock linguist-generated
+package-lock.json linguist-generated
