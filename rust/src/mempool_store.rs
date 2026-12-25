@@ -121,3 +121,56 @@ pub fn load(
     }
     Ok(pool)
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_path(label: &str) -> std::path::PathBuf {
+        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        std::env::temp_dir().join(format!("ahmcoin-{label}-{}-{nonce}.json", std::process::id()))
+    }
+
+    #[test]
+    fn empty_pool_round_trips_with_configured_limits() {
+        let path = temp_path("mempool-roundtrip");
+        let config = MempoolConfig { max_transactions: 17, max_transaction_bytes: 4096 };
+        let pool = Mempool::new(config);
+        save(&path, &pool, config).unwrap();
+        let loaded = load(&path, &Ledger::new(70).unwrap()).unwrap();
+        assert!(loaded.is_empty());
+        let raw: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(raw["payload"]["config"]["max_transactions"], 17);
+        assert_eq!(raw["payload"]["config"]["max_transaction_bytes"], 4096);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn rejects_modified_snapshot_checksum() {
+        let path = temp_path("mempool-corrupt");
+        let config = MempoolConfig::default();
+        save(&path, &Mempool::new(config), config).unwrap();
+        let mut bytes = std::fs::read(&path).unwrap();
+        bytes.push(b' ');
+        std::fs::write(&path, bytes).unwrap();
+        assert_eq!(load(&path, &Ledger::new(70).unwrap()).unwrap_err(), MempoolStoreError::Corrupt);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn rejects_snapshot_for_another_chain() {
+        let path = temp_path("mempool-chain");
+        let config = MempoolConfig::default();
+        save(&path, &Mempool::new(config), config).unwrap();
+        let mut snapshot: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        snapshot["payload"]["chain_id"] = serde_json::Value::String("AHMCOIN-OTHER-CHAIN".into());
+        let payload = serde_json::to_vec(&snapshot["payload"]).unwrap();
+        snapshot["checksum"] = serde_json::Value::String(checksum(&payload));
+        std::fs::write(&path, serde_json::to_vec(&snapshot).unwrap()).unwrap();
+        assert_eq!(load(&path, &Ledger::new(70).unwrap()).unwrap_err(), MempoolStoreError::WrongChain);
+        let _ = std::fs::remove_file(path);
+    }
+}
