@@ -366,7 +366,7 @@ mod tests {
         let path = folder.join("state.json");
         let _ = std::fs::remove_dir_all(&folder);
         ledger.save_to_path(&path).unwrap();
-        let restored = Ledger::load_from_path(&path).unwrap();
+        let mut restored = Ledger::load_from_path(&path).unwrap();
         assert_eq!(restored, ledger);
         assert_eq!(restored.apply_transfer(&tx, &miner), Err(StateError::DuplicateTransaction));
         std::fs::remove_dir_all(folder).unwrap();
