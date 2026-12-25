@@ -88,6 +88,8 @@ impl Ledger {
     }
 
     pub fn treasury_balance(&self) -> Amount { self.treasury_balance }
+    pub fn account_count(&self) -> usize { self.accounts.len() }
+    pub fn producer_fee_percent(&self) -> u8 { self.producer_fee_percent }
 
     /// Persist a deterministic, checksummed snapshot using a temporary file + rename.
     /// This detects accidental corruption; it is not an authenticated database.
