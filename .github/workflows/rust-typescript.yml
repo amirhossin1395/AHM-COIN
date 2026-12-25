@@ -68,3 +68,18 @@ jobs:
         run: |
           ahm check scripts/ahmdev/economic_constants_fa.ahmdev
           ahm run scripts/ahmdev/economic_constants_fa.ahmdev
+
+  native-c-cpp:
+    name: Native C11 and C++20 tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Build and test C11 utilities
+        run: |
+          cc -std=c11 -Wall -Wextra -Wpedantic -Werror -I native/c native/c/ahm_bytes.c native/c/test_ahm_bytes.c -o /tmp/ahm-c-test
+          /tmp/ahm-c-test
+      - name: Build and test C++20 telemetry
+        run: |
+          g++ -std=c++20 -Wall -Wextra -Wpedantic -Werror -I native/cpp native/cpp/telemetry.cpp native/cpp/test_telemetry.cpp -o /tmp/ahm-cpp-test
+          /tmp/ahm-cpp-test
