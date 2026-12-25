@@ -7,7 +7,7 @@
 **Implemented auxiliary tooling:** Go (read-only archive inspector; not consensus).  
 [English](README.md) | [فارسی](README.fa.md)  
 **Repository:** https://github.com/amirhossin1395/AHM-COIN  
-**Documentation:** [Bilingual documentation index](documentation/README.md)  
+**Documentation:** [Bilingual documentation index](documentation/README.md) | [Network/mainnet readiness](documentation/mainnet-readiness.md) | [Chain sync](documentation/chain-sync.md)  
 **Source-language statistics:** [English report](documentation/technology-statistics.md) | [گزارش فارسی](documentation/fa/technology-statistics.md)
 
 > This repository contains prototypes and research documents. It is not a launched cryptocurrency, is not suitable for real funds, and has not undergone independent security, legal, or Sharia audits.
@@ -24,7 +24,7 @@
 - Experimental TCP peer transport with bounded length-prefixed frames, chain/protocol handshake checks, and localhost ping/pong integration tests; peer identity is not cryptographically authenticated and transport is not encrypted.
 - In-process Rust NodeRuntime connecting the chain executor, mempool, and P2P message handling, including atomic block-batch application and mempool reconciliation.
 - Rust ledger snapshot persistence with version and SHA-256 integrity check (not authenticated storage).
-- Rust CLI for empty-ledger initialization, status, snapshot verification, signed-transaction application, empty chain-archive initialization, bounded-concurrency TCP serving, and a peer ping/pong check.
+- Rust CLI for empty-ledger initialization, status, snapshot verification, signed-transaction application, empty chain-archive initialization, bounded-concurrency TCP serving, peer ping/pong, and paginated trusted-peer chain sync.
 - Isolated account-state prototype with explicit genesis allocations, balance checks, sequential nonces, replay rejection, and deterministic fee accounting.
 - Standalone C11 byte/checked-arithmetic utilities with tests.
 - Standalone C++20 operational latency-summary utility with tests.
@@ -99,7 +99,7 @@ The intended responsibilities and integration boundaries for Rust, Python, TypeS
 ## Roadmap
 
 1. Complete cross-language conformance vectors for the versioned block and transaction encodings; define a trusted genesis specification and state-transition rules.
-2. Upgrade the sequential TCP daemon with bounded concurrent I/O, peer discovery, authenticated identities, encryption, quotas, automatic gossip, and synchronization.
+2. Complete the bounded-concurrency TCP daemon with authenticated peer identities, encrypted transport, peer discovery, quotas, automatic gossip, and background synchronization.
 3. Specify and test consensus, fork choice, validator rules, reorganization handling, and attack resistance.
 4. Add a real RPC server, explorer, wallet UX, mining clients, and operational monitoring.
 5. Conduct independent security, economic, legal, privacy, and Sharia reviews before any real-world launch.
