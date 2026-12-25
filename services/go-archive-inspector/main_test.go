@@ -64,7 +64,7 @@ func TestInspectRejectsWrongChain(t *testing.T) {
 }
 func TestInspectRejectsHeightMismatch(t *testing.T) {
 	raw := archiveFixture(t)
-	raw = strings.Replace(raw, \`"height":1\`, \`"height":2\`, 1)
+	raw = strings.Replace(raw, "\"height\":1", "\"height\":2", 1)
 	if _, err := inspect(strings.NewReader(raw)); err == nil {
 		t.Fatal("expected checksum or height mismatch")
 	}
