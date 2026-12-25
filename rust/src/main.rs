@@ -1,15 +1,24 @@
-use ahmcoin_core::{Ledger, SignedTransaction};
+use ahmcoin_core::{
+    ChainState, Handshake, Ledger, MempoolConfig, NodeRuntime, PeerConnection,
+    P2pMessage, SignedTransaction,
+};
 use std::env;
 use std::fs;
+use std::net::{SocketAddr, TcpListener};
+use std::path::Path;
 
 fn usage() {
-    eprintln!("AHMCOIN experimental local ledger CLI");
+    eprintln!("AHMCOIN experimental local ledger and TCP node");
     eprintln!("Usage:");
     eprintln!("  ahmcoin-node init   --data <snapshot.json> [--producer-fee-percent <0..100>]");
     eprintln!("  ahmcoin-node status --data <snapshot.json>");
     eprintln!("  ahmcoin-node verify --data <snapshot.json>");
     eprintln!("  ahmcoin-node apply  --data <snapshot.json> --tx <signed-tx.json> --producer <ahm1...>");
-    eprintln!("This is a local single-process development tool, not a P2P node or mainnet client.");
+    eprintln!("  ahmcoin-node init-chain --data <chain-archive.json>");
+    eprintln!("  ahmcoin-node serve --data <chain-archive.json> --listen <127.0.0.1:30333> [--node-id <id>]");
+    eprintln!("  ahmcoin-node ping --peer <127.0.0.1:30333> [--node-id <id>]");
+    eprintln!("The TCP prototype is sequential and unauthenticated. Keep it on localhost or a trusted private network.");
+    eprintln!("This is not a production full node, public mainnet client, or consensus implementation.");
 }
 
 fn value(args: &[String], key: &str) -> Result<String, String> {
@@ -18,16 +27,65 @@ fn value(args: &[String], key: &str) -> Result<String, String> {
     args.get(index + 1).cloned().ok_or_else(|| format!("missing value after {key}"))
 }
 
+fn serve_one(
+    listener: &TcpListener,
+    runtime: &mut NodeRuntime,
+    archive_path: &Path,
+    node_id: &str,
+) -> Result<(), String> {
+    let mut peer = PeerConnection::accept(listener, &Handshake::local(node_id))
+        .map_err(|e| format!("peer handshake failed: {e:?}"))?;
+    let message = peer.receive()
+        .map_err(|e| format!("peer message receive failed: {e:?}"))?;
+    let changes_chain = matches!(&message, P2pMessage::BlockBatch { .. });
+
+    // Stage runtime changes. A failed message or failed archive write leaves the
+    // live in-memory runtime untouched.
+    let mut staged = runtime.clone();
+    let response = staged.handle_message(message)
+        .map_err(|e| format!("peer message rejected: {e:?}"))?;
+    if changes_chain {
+        staged.chain().save_to_path(archive_path)
+            .map_err(|e| format!("cannot persist updated chain archive: {e:?}"))?;
+    }
+    *runtime = staged;
+
+    if let Some(response) = response {
+        peer.send(&response)
+            .map_err(|e| format!("cannot send peer response: {e:?}"))?;
+    }
+    eprintln!("Handled one message from {}", peer.remote.node_id);
+    Ok(())
+}
+
+fn serve(
+    listener: TcpListener,
+    mut runtime: NodeRuntime,
+    archive_path: &Path,
+    node_id: &str,
+) -> Result<(), String> {
+    eprintln!("AHMCOIN experimental node listening on {}", listener.local_addr().map_err(|e| e.to_string())?);
+    eprintln!("Chain ID: {}", ahmcoin_core::signed_transaction::CHAIN_ID);
+    eprintln!("Node ID: {node_id}");
+    eprintln!("Sequential single-message TCP mode; no TLS, peer authentication, discovery, or consensus.");
+    loop {
+        if let Err(error) = serve_one(&listener, &mut runtime, archive_path, node_id) {
+            eprintln!("{error}");
+        }
+    }
+}
+
 fn run() -> Result<(), String> {
     let args: Vec<String> = env::args().skip(1).collect();
     let Some(command) = args.first().map(String::as_str) else {
         usage();
         return Err("missing command".into());
     };
-    let data = value(&args, "--data")?;
+
     match command {
         "init" => {
-            if std::path::Path::new(&data).exists() {
+            let data = value(&args, "--data")?;
+            if Path::new(&data).exists() {
                 return Err(format!("refusing to overwrite existing state file: {data}"));
             }
             let fee = if args.iter().any(|v| v == "--producer-fee-percent") {
@@ -42,6 +100,7 @@ fn run() -> Result<(), String> {
             println!("No coins were minted; no genesis allocation was created.");
         }
         "verify" => {
+            let data = value(&args, "--data")?;
             let ledger = Ledger::load_from_path(&data)
                 .map_err(|e| format!("snapshot verification failed: {e:?}"))?;
             println!("Snapshot valid.");
@@ -49,6 +108,7 @@ fn run() -> Result<(), String> {
             println!("Treasury: {} AHM base units", ledger.treasury_balance());
         }
         "status" => {
+            let data = value(&args, "--data")?;
             let ledger = Ledger::load_from_path(&data)
                 .map_err(|e| format!("cannot load state: {e:?}"))?;
             println!("AHMCOIN local ledger status");
@@ -58,6 +118,7 @@ fn run() -> Result<(), String> {
             println!("Producer fee share: {}%", ledger.producer_fee_percent());
         }
         "apply" => {
+            let data = value(&args, "--data")?;
             let tx_path = value(&args, "--tx")?;
             let producer = value(&args, "--producer")?;
             let raw = fs::read(&tx_path).map_err(|e| format!("cannot read transaction: {e}"))?;
@@ -72,6 +133,53 @@ fn run() -> Result<(), String> {
             println!("Producer fee: {} AHM base units", split.producer);
             println!("Treasury fee: {} AHM base units", split.treasury);
         }
+        "init-chain" => {
+            let data = value(&args, "--data")?;
+            if Path::new(&data).exists() {
+                return Err(format!("refusing to overwrite existing chain archive: {data}"));
+            }
+            let ledger = Ledger::new(70).map_err(|e| format!("invalid ledger config: {e:?}"))?;
+            let chain = ChainState::from_genesis(ledger, &"00".repeat(32), 0)
+                .map_err(|e| format!("cannot initialize chain: {e:?}"))?;
+            chain.save_to_path(&data)
+                .map_err(|e| format!("cannot save chain archive: {e:?}"))?;
+            println!("Initialized empty local chain archive at {data}");
+            println!("Chain ID: {}", ahmcoin_core::signed_transaction::CHAIN_ID);
+            println!("Height: 0; no genesis balances or coins were created.");
+        }
+        "serve" => {
+            let data = value(&args, "--data")?;
+            let listen = value(&args, "--listen")?.parse::<SocketAddr>()
+                .map_err(|e| format!("invalid listen address: {e}"))?;
+            let node_id = if args.iter().any(|v| v == "--node-id") {
+                value(&args, "--node-id")?
+            } else {
+                "ahmcoin-local-node".to_owned()
+            };
+            let chain = ChainState::load_from_path(&data)
+                .map_err(|e| format!("cannot load chain archive: {e:?}"))?;
+            let listener = TcpListener::bind(listen)
+                .map_err(|e| format!("cannot bind TCP listener: {e}"))?;
+            let runtime = NodeRuntime::new(chain, MempoolConfig::default());
+            serve(listener, runtime, Path::new(&data), &node_id)?;
+        }
+        "ping" => {
+            let peer_address = value(&args, "--peer")?.parse::<SocketAddr>()
+                .map_err(|e| format!("invalid peer address: {e}"))?;
+            let node_id = if args.iter().any(|v| v == "--node-id") {
+                value(&args, "--node-id")?
+            } else {
+                "ahmcoin-ping-client".to_owned()
+            };
+            let mut peer = PeerConnection::connect(peer_address, &Handshake::local(node_id))
+                .map_err(|e| format!("peer connection failed: {e:?}"))?;
+            peer.send(&P2pMessage::Ping { nonce: 1 })
+                .map_err(|e| format!("cannot send ping: {e:?}"))?;
+            match peer.receive().map_err(|e| format!("cannot receive pong: {e:?}"))? {
+                P2pMessage::Pong { nonce: 1 } => println!("Peer handshake and ping/pong succeeded: {}", peer.remote.node_id),
+                other => return Err(format!("unexpected peer response: {other:?}")),
+            }
+        }
         _ => {
             usage();
             return Err(format!("unknown command: {command}"));
@@ -84,5 +192,46 @@ fn main() {
     if let Err(error) = run() {
         eprintln!("Error: {error}");
         std::process::exit(2);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::thread;
+
+    #[test]
+    fn serve_one_handles_tcp_ping_and_pong() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let ledger = Ledger::new(70).unwrap();
+        let chain = ChainState::from_genesis(ledger, &"00".repeat(32), 0).unwrap();
+        let mut runtime = NodeRuntime::new(chain, MempoolConfig::default());
+        let archive = std::env::temp_dir().join(format!("ahmcoin-serve-one-{}.json", std::process::id()));
+        let _ = fs::remove_file(&archive);
+
+        let server = thread::spawn(move || {
+            serve_one(&listener, &mut runtime, &archive, "server-node").unwrap();
+            runtime
+        });
+        let mut client = PeerConnection::connect(address, &Handshake::local("client-node")).unwrap();
+        client.send(&P2pMessage::Ping { nonce: 1 }).unwrap();
+        assert_eq!(client.receive().unwrap(), P2pMessage::Pong { nonce: 1 });
+        let runtime = server.join().unwrap();
+        assert_eq!(runtime.chain().height(), 0);
+        let _ = fs::remove_file(archive);
+    }
+
+    #[test]
+    fn init_chain_archive_can_be_reloaded() {
+        let archive = std::env::temp_dir().join(format!("ahmcoin-init-chain-{}.json", std::process::id()));
+        let _ = fs::remove_file(&archive);
+        let ledger = Ledger::new(70).unwrap();
+        let chain = ChainState::from_genesis(ledger, &"00".repeat(32), 0).unwrap();
+        chain.save_to_path(&archive).unwrap();
+        let restored = ChainState::load_from_path(&archive).unwrap();
+        assert_eq!(restored.height(), 0);
+        assert_eq!(restored.blocks().len(), 0);
+        fs::remove_file(archive).unwrap();
     }
 }
