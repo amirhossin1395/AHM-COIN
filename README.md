@@ -3,10 +3,12 @@
 **AHMCOIN** is an experimental open-source blockchain research project.  
 **Copyright:** C-2026
 
-**Languages:** Rust, Python, TypeScript, Go, C11, C++20, and AHMDev developer tooling (initial CI integration)  
+**Implemented source technologies:** Rust, Python, TypeScript, AHMDev, C11, and C++20.  
+**Planned but not implemented yet:** Go.  
 [English](README.md) | [فارسی](README.fa.md)  
 **Repository:** https://github.com/amirhossin1395/AHM-COIN  
-**Documentation:** [Bilingual documentation index](documentation/README.md)
+**Documentation:** [Bilingual documentation index](documentation/README.md)  
+**Source-language statistics:** [English report](documentation/technology-statistics.md) | [گزارش فارسی](documentation/fa/technology-statistics.md)
 
 > This repository contains prototypes and research documents. It is not a launched cryptocurrency, is not suitable for real funds, and has not undergone independent security, legal, or Sharia audits.
 
@@ -23,7 +25,8 @@
 - Isolated account-state prototype with explicit genesis allocations, balance checks, sequential nonces, replay rejection, and deterministic fee accounting.
 - Standalone C11 byte/checked-arithmetic utilities with tests.
 - Standalone C++20 operational latency-summary utility with tests.
-- GitHub Actions checks for Rust, TypeScript, AHMDev, C11, and C++20.
+- AHMDev 3.0 developer scripts in Persian and English, validated against a pinned compiler/toolchain in CI.
+- GitHub Actions checks for Rust, TypeScript, AHMDev, C11, C++20, and source-statistics consistency.
 
 ## Quick start
 
@@ -54,6 +57,13 @@ Run tests:
 python -m unittest discover -s tests -v
 ```
 
+Regenerate and verify the source-language reports:
+
+```bash
+python scripts/language_stats.py
+python scripts/language_stats.py --check
+```
+
 ## Important limitations
 
 The current Python chain is local and single-node. The Rust account-state module and CLI are separate from that chain: ledger state is not yet committed/replayed from blocks and is not integrated into block validation. The Rust CLI does not create genesis funds; its apply command requires an already funded ledger snapshot. There is no peer discovery or synchronization, production consensus, block-level atomic transaction execution, mempool, production mining, smart contracts, production wallet, or block explorer. Snapshot checksums detect accidental corruption but do not protect against a malicious file rewrite. Do not use this software to hold or transfer real value.
@@ -64,7 +74,7 @@ The current economic draft specifies **no hard maximum lifetime supply**. This d
 
 ## Engineering architecture
 
-The intended responsibilities and integration boundaries for Rust, Python, TypeScript, Go, C11, C++20, and AHMDev are documented in the [polyglot engineering architecture](documentation/polyglot-engineering-architecture.md). This is a staged target: only the components explicitly listed under current implementation are present today.
+The intended responsibilities and integration boundaries for Rust, Python, TypeScript, Go, C11, C++20, and AHMDev are documented in the [polyglot engineering architecture](documentation/polyglot-engineering-architecture.md). Go remains a planned technology and is not counted as implemented source code yet. Only components explicitly listed under current implementation are present today.
 
 ## Roadmap
 
