@@ -1,6 +1,6 @@
 # Rust Local Ledger CLI
 
-**Status:** implementation added; CI verification pending.
+**Status:** experimental local CLI; CI verification is tracked by the repository workflow.
 
 Build and test from the repository root:
 
