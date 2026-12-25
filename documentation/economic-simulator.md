@@ -40,7 +40,7 @@ The output is JSON so it can later be consumed by a dashboard or API.
 | Transaction-fee share | 70% validators / 30% treasury |
 | Pool fee | 2% total |
 | Pool allocation | 1% treasury / 1% development |
-| Supply cap | Not defined |
+| Lifetime supply | Unlimited; no hard maximum cap |\n| Emission schedule | Must be transparent and protocol-defined |
 
 ## Weighted valuation index
 
@@ -54,7 +54,7 @@ Each input is an index level with 100 as its baseline. The seven weights total 1
 
 - This program does not mine, validate, create blocks, sign transactions, connect to peers, query live USD/gold prices, or move money.
 - The 14,000-toman starting value is a user-selected modeling assumption, not an actual market price.
-- The current draft has no defined maximum supply or issuance ceiling. A supply-cap policy must be decided and stress-tested before any production token launch.
+- AHMCOIN is designed with an unlimited lifetime supply and no hard maximum cap. This does not mean uncontrolled issuance: the protocol must define a transparent emission schedule, publish issuance metrics, and stress-test inflation and security incentives before any production launch. The exact long-term emission curve remains a separate engineering decision.
 - Pool fee figures assume all miner rewards in the example pass through a pool; real pool accounting must be modeled from actual pool contracts and shares.
 - The index components require robust definitions, data provenance, manipulation resistance, independent audits, and oracle-failure handling.
 - This document is not financial, legal, tax, or Sharia certification. Qualified adults and independent specialists must review any real-world deployment.
