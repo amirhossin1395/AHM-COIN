@@ -529,6 +529,71 @@ mod tests {
     }
 
     #[test]
+    fn rpc_finds_included_transaction_and_block_by_hash() {
+        let tx: crate::SignedTransaction = serde_json::from_str(
+            include_str!("../../tests/vectors/signed_transaction_v1.json")
+        ).unwrap();
+        let sender = tx.payload.sender.clone();
+        let mut ledger = Ledger::new(70).unwrap();
+        ledger.allocate_genesis(&sender, 1_000_000).unwrap();
+        let mut chain = ChainState::from_genesis(ledger, &"00".repeat(32), 0).unwrap();
+        let block = crate::Block {
+            header: crate::BlockHeader {
+                height: 1,
+                previous_hash: chain.tip_hash().to_owned(),
+                timestamp: 1,
+                producer: "ahm1rpcproducer".to_owned(),
+            },
+            transactions: vec![tx.clone()],
+        };
+        let expected_hash = crate::block::block_hash(&block).unwrap();
+        chain.apply_block(&block).unwrap();
+        let node = NodeRuntime::new(chain, MempoolConfig::default());
+
+        let by_height = parsed(&node, r#"{"jsonrpc":"2.0","method":"ahm_blockHashByHeight","params":{"height":1},"id":51}"#);
+        assert_eq!(by_height["result"]["hash"], expected_hash);
+
+        let by_hash = parsed(&node, &format!(
+            r#"{{"jsonrpc":"2.0","method":"ahm_blockByHash","params":{{"hash":"{}"}},"id":52}}"#,
+            expected_hash
+        ));
+        assert_eq!(by_hash["result"]["header"]["height"], 1);
+
+        let by_txid = parsed(&node, &format!(
+            r#"{{"jsonrpc":"2.0","method":"ahm_transactionById","params":{{"txid":"{}"}},"id":53}}"#,
+            tx.txid
+        ));
+        assert_eq!(by_txid["result"]["status"], "included");
+        assert_eq!(by_txid["result"]["block_height"], 1);
+        assert_eq!(by_txid["result"]["block_hash"], expected_hash);
+    }
+
+    #[test]
+    fn rpc_finds_pending_transaction_and_returns_mempool_page() {
+        let tx: crate::SignedTransaction = serde_json::from_str(
+            include_str!("../../tests/vectors/signed_transaction_v1.json")
+        ).unwrap();
+        let mut ledger = Ledger::new(70).unwrap();
+        ledger.allocate_genesis(&tx.payload.sender, 1_000_000).unwrap();
+        let chain = ChainState::from_genesis(ledger, &"00".repeat(32), 0).unwrap();
+        let mut node = NodeRuntime::new(chain, MempoolConfig::default());
+        let txid = tx.txid.clone();
+        node.submit_transaction(tx).unwrap();
+
+        let pending = parsed(&node, &format!(
+            r#"{{"jsonrpc":"2.0","method":"ahm_transactionById","params":{{"txid":"{}"}},"id":54}}"#,
+            txid
+        ));
+        assert_eq!(pending["result"]["status"], "pending");
+        assert!(pending["result"]["block_height"].is_null());
+
+        let page = parsed(&node, r#"{"jsonrpc":"2.0","method":"ahm_mempoolTransactions","params":{"limit":1,"offset":0},"id":55}"#);
+        assert_eq!(page["result"]["total"], 1);
+        assert_eq!(page["result"]["transactions"][0]["txid"], txid);
+        assert!(page["result"]["next_offset"].is_null());
+    }
+
+    #[test]
     fn block_hash_lookup_returns_genesis_and_rejects_unknown_hash() {
         let node = runtime();
         let genesis = parsed(&node, r#"{"jsonrpc":"2.0","method":"ahm_blockHashByHeight","params":{"height":0},"id":44}"#);
