@@ -60,8 +60,8 @@ test("block range uses snake_case parameters and validates bounds", async () => 
   const page = await client.getBlockRange(10, 32);
   assert.equal(page.has_more, false);
   assert.deepEqual(JSON.parse(calls[0].body).params, { from_height: 10, limit: 32 });
-  await assert.rejects(client.getBlockRange(0), RangeError);
-  await assert.rejects(client.getBlockRange(1, 129), RangeError);
+  assert.throws(() => client.getBlockRange(0), RangeError);
+  assert.throws(() => client.getBlockRange(1, 129), RangeError);
 });
 
 test("account query matches the Rust RPC method and validates address shape", async () => {
@@ -74,7 +74,7 @@ test("account query matches the Rust RPC method and validates address shape", as
   const account = await client.getAccount("ahm1example");
   assert.equal(account.balance, "42");
   assert.equal(JSON.parse(calls[0].body).method, "ahm_account");
-  await assert.rejects(client.getAccount("not-an-address"), TypeError);
+  assert.throws(() => client.getAccount("not-an-address"), TypeError);
 });
 
 test("RPC errors retain their protocol code", async () => {
