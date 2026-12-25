@@ -225,6 +225,36 @@ mod tests {
 
 
     #[test]
+    fn serve_one_returns_transaction_acceptance_to_tcp_peer() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let tx: SignedTransaction = serde_json::from_str(include_str!("../../tests/vectors/signed_transaction_v1.json")).unwrap();
+        let mut ledger = Ledger::new(70).unwrap();
+        ledger.allocate_genesis(&tx.payload.sender, 1_000_000).unwrap();
+        let chain = ChainState::from_genesis(ledger, &"00".repeat(32), 0).unwrap();
+        let mut runtime = NodeRuntime::new(chain, MempoolConfig::default());
+        let archive = std::env::temp_dir().join(format!("ahmcoin-serve-tx-{}.json", std::process::id()));
+        let _ = fs::remove_file(&archive);
+        let server_archive = archive.clone();
+
+        let server = thread::spawn(move || {
+            serve_one(&listener, &mut runtime, &server_archive, "server-node").unwrap();
+            runtime
+        });
+        let mut client = PeerConnection::connect(address, &Handshake::local("client-node")).unwrap();
+        let txid = tx.txid.clone();
+        client.send(&P2pMessage::Transaction { transaction: tx }).unwrap();
+        assert_eq!(
+            client.receive().unwrap(),
+            P2pMessage::TransactionAccepted { txid }
+        );
+        let runtime = server.join().unwrap();
+        assert_eq!(runtime.mempool().len(), 1);
+        assert_eq!(runtime.chain().height(), 0);
+        let _ = fs::remove_file(archive);
+    }
+
+    #[test]
     fn serve_one_persists_a_valid_received_block_batch() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
