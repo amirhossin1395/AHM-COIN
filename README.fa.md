@@ -3,7 +3,7 @@
 **AHMCOIN** یک پروژه پژوهشی متن‌باز برای طراحی و نمونه‌سازی یک شبکه بلاکچینی است.  
 **کپی‌رایت:** C-2026
 
-**فناوری‌های هدف:** Rust، Python، TypeScript، Go، C11، C++20 و ابزارهای AHMDev (اتصال مرحله‌ای در برنامه توسعه)
+**فناوری‌های هدف:** Rust، Python، TypeScript، Go، C11، C++20 و ابزارهای توسعه AHMDev (اتصال اولیه در CI)
 
 **زبان‌ها:** [فارسی](README.fa.md) | [English](README.md)  
 **مخزن:** https://github.com/amirhossin1395/AHM-COIN
