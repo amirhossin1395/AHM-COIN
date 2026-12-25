@@ -1,6 +1,6 @@
 # Persistent Mempool Snapshot
 
-**Status:** implemented storage primitive; automatic node lifecycle integration is pending.
+**Status:** implemented and connected to the Rust `NodeRuntime` and TCP `serve` startup path; cross-file atomicity with the chain archive is not guaranteed.
 
 The Rust core exposes `save_mempool(path, &pool)` and `load_mempool(path, &ledger)`.
 
@@ -14,9 +14,11 @@ The Rust core exposes `save_mempool(path, &pool)` and `load_mempool(path, &ledge
 - Nonce-dependent transactions are reconstructed iteratively, so serialized transaction ordering is not trusted.
 - Wrong-chain, unsupported-version, checksum-invalid, malformed, duplicate, or no-longer-executable snapshots are rejected.
 
-## Important integration gap
+## Runtime integration
 
-The storage API is not yet wired into every transaction admission, P2P admission, block reconciliation, and node startup/shutdown path. Until that work and restart/crash tests are complete, the running node still uses an in-memory mempool. Do not describe this as automatic durable mempool operation yet.
+`NodeRuntime::open_persistent` restores the snapshot at startup (or creates an empty pool if the file is absent). Accepted local submissions, accepted inbound P2P transactions, and post-block mempool reconciliation write a new snapshot before the staged in-memory pool is committed. The CLI `serve` command uses the sidecar path `<chain-archive>.mempool.json`. A restart test verifies that an accepted transaction is restored; a corruption test verifies startup rejection.
+
+The chain archive and mempool snapshot are separate files, not a single atomic database transaction. A crash between their writes can leave snapshots from different points in time. Startup revalidates transactions against the loaded chain and rejects an invalid snapshot rather than silently trusting it. A transactional database or journal is still needed for stronger crash consistency.
 
 ## Example
 
