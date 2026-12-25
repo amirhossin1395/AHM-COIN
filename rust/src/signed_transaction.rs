@@ -188,6 +188,13 @@ mod tests {
     }
 
     #[test]
+    fn verifies_python_wallet_golden_vector() {
+        let json = include_str!("../../tests/vectors/signed_transaction_v1.json");
+        let tx: SignedTransaction = serde_json::from_str(json).unwrap();
+        assert_eq!(verify_signed_transaction(&tx), Ok(()));
+    }
+
+    #[test]
     fn accepts_valid_signed_transaction() {
         assert_eq!(verify_signed_transaction(&make_signed()), Ok(()));
     }
