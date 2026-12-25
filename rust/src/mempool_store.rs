@@ -5,8 +5,8 @@
 use crate::{Ledger, Mempool, MempoolConfig, MempoolError, SignedTransaction};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::fs::{self, File, OpenOptions};
-use std::io::{Read, Write};
+use std::fs::File;
+use std::io::Read;
 use std::path::Path;
 
 const FORMAT_VERSION: u32 = 1;
@@ -48,11 +48,6 @@ fn checksum(bytes: &[u8]) -> String {
 /// Save a deterministic snapshot using a temporary file, fsync, and rename.
 pub fn save(path: impl AsRef<Path>, pool: &Mempool) -> Result<(), MempoolStoreError> {
     let path = path.as_ref();
-    if let Some(parent) = path.parent() {
-        if !parent.as_os_str().is_empty() {
-            fs::create_dir_all(parent).map_err(|e| MempoolStoreError::Io(e.to_string()))?;
-        }
-    }
     let transactions = pool.transactions();
     let config = pool.config();
     let payload = Payload {
@@ -69,20 +64,8 @@ pub fn save(path: impl AsRef<Path>, pool: &Mempool) -> Result<(), MempoolStoreEr
     let encoded = serde_json::to_vec_pretty(&snapshot)
         .map_err(|_| MempoolStoreError::Corrupt)?;
 
-    let mut temp = path.as_os_str().to_os_string();
-    temp.push(format!(".tmp-{}", std::process::id()));
-    let temp_path = std::path::PathBuf::from(temp);
-    let result = (|| {
-        let mut file = OpenOptions::new().write(true).create(true).truncate(true).open(&temp_path)?;
-        file.write_all(&encoded)?;
-        file.sync_all()?;
-        fs::rename(&temp_path, path)?;
-        Ok::<(), std::io::Error>(())
-    })();
-    if let Err(error) = result {
-        let _ = fs::remove_file(&temp_path);
-        return Err(MempoolStoreError::Io(error.to_string()));
-    }
+    crate::atomic_file::write_atomic(path, &encoded)
+        .map_err(|error| MempoolStoreError::Io(error.to_string()))?;
     Ok(())
 }
 
