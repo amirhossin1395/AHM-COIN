@@ -36,6 +36,7 @@ impl Mempool {
         Self { config, transactions: BTreeMap::new() }
     }
 
+    pub fn config(&self) -> MempoolConfig { self.config }
     pub fn len(&self) -> usize { self.transactions.len() }
     pub fn is_empty(&self) -> bool { self.transactions.is_empty() }
     pub fn transactions(&self) -> Vec<SignedTransaction> {
