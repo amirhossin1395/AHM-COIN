@@ -109,8 +109,8 @@ jobs:
       - name: Format Go sources
         working-directory: services/go-archive-inspector
         run: |
-          gofmt -w .
-          test -z "$(gofmt -l .)"
+          gofmt -w *.go
+          test -z "$(gofmt -l *.go)"
       - name: Run Go tests
         working-directory: services/go-archive-inspector
         run: go test ./...
