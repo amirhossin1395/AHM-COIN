@@ -16,6 +16,7 @@
 - Local single-process test-chain prototype with SHA-256 block hashing and demonstration proof-of-work.
 - Encrypted Ed25519 wallet keystore prototype using scrypt and AES-256-GCM.
 - Python signed-transaction envelope with Rust Ed25519 verification and in-memory ledger execution.
+- Atomic ordered batches of signed transactions: a failed transaction leaves the entire staged ledger unchanged.
 - Rust ledger snapshot persistence with version and SHA-256 integrity check (not authenticated storage).
 - Rust local CLI for empty-ledger initialization, status, snapshot verification, and signed-transaction application to an already funded state.
 - Isolated account-state prototype with explicit genesis allocations, balance checks, sequential nonces, replay rejection, and deterministic fee accounting.
