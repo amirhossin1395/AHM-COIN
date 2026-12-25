@@ -118,3 +118,5 @@ jobs:
       - name: Build Go CLI
         working-directory: services/go-archive-inspector
         run: go build -trimpath -o /tmp/ahm-archive-inspector .
+
+# Generated bilingual source statistics are verified on every main-branch push.
