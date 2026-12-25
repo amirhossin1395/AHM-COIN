@@ -157,7 +157,9 @@ def simulate(
             "block_count_uses_floor": True,
             "index_inputs_are_levels_with_100_as_baseline": True,
             "reference_price_is_not_a_market_quote_or_redemption_promise": True,
-            "supply_cap": "undefined_in_current_draft",
+            "supply_policy": "uncapped_infinite_lifetime_supply",
+            "hard_maximum_supply": None,
+            "issuance_rate_policy": "must_be_protocol_defined_and_transparent",
         },
         "blocks": {"per_day": blocks_day, "per_365_day_year": blocks_year},
         "issuance_ahm": {
@@ -194,7 +196,7 @@ def simulate(
             "The 5% USD and 5% gold weights are index weights, not a 5% volatility limit.",
             "A weighted index cannot force exchange prices to follow it.",
             "No reserve value may be included unless independently verified.",
-            "The draft has no defined maximum supply or issuance ceiling.",
+            "AHMCOIN has no hard lifetime supply cap; the emission schedule still requires protocol specification and inflation stress tests.",
             "This simulator is not financial, legal, tax, or Sharia certification.",
         ],
     }
