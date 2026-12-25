@@ -17,6 +17,7 @@
 - Encrypted Ed25519 wallet keystore prototype using scrypt and AES-256-GCM.
 - Python signed-transaction envelope with Rust Ed25519 verification and in-memory ledger execution.
 - Atomic ordered batches of signed transactions: a failed transaction leaves the entire staged ledger unchanged.
+- Deterministic local Rust block execution with parent/height/time checks, ordered signed-transaction execution, SHA-256 block IDs, and atomic tip/ledger updates.
 - Rust ledger snapshot persistence with version and SHA-256 integrity check (not authenticated storage).
 - Rust local CLI for empty-ledger initialization, status, snapshot verification, and signed-transaction application to an already funded state.
 - Isolated account-state prototype with explicit genesis allocations, balance checks, sequential nonces, replay rejection, and deterministic fee accounting.
@@ -67,8 +68,8 @@ The intended responsibilities and integration boundaries for Rust, Python, TypeS
 
 ## Roadmap
 
-1. Integrate signed transactions and deterministic account state into block execution and validation.
-2. Add mempool policy and transaction/block validation.
+1. Specify versioned canonical block encoding and persist/replay the block history.
+2. Add mempool policy and deterministic transaction selection.
 3. Add authenticated peer-to-peer networking and synchronization.
 4. Specify and test consensus, fork choice, validator rules, and attack resistance.
 5. Add RPC/API, explorer, wallet UX, mining clients, and operational monitoring.
