@@ -3,7 +3,8 @@
 **AHMCOIN** is an experimental open-source blockchain research project.  
 **Copyright:** C-2026
 
-**Languages:** [English](README.md) | [فارسی](README.fa.md)  
+**Languages:** Rust, Python, TypeScript, Go, C11, C++20, and AHMDev tooling (planned integration)  
+[English](README.md) | [فارسی](README.fa.md)  
 **Repository:** https://github.com/amirhossin1395/AHM-COIN  
 **Documentation:** [Bilingual documentation index](documentation/README.md)
 
@@ -54,6 +55,10 @@ The current chain is local and single-node. The account-state module is currentl
 ## Supply policy
 
 The current economic draft specifies **no hard maximum lifetime supply**. This does not mean uncontrolled issuance. The emission schedule, inflation controls, validator incentives, and security budget must be fully specified and stress-tested before any public testnet or mainnet.
+
+## Engineering architecture
+
+The intended responsibilities and integration boundaries for Rust, Python, TypeScript, Go, C11, C++20, and AHMDev are documented in the [polyglot engineering architecture](documentation/polyglot-engineering-architecture.md). This is a staged target: only the components explicitly listed under current implementation are present today.
 
 ## Roadmap
 
