@@ -28,6 +28,16 @@ curl -s http://127.0.0.1:30334/ \
 {"jsonrpc":"2.0","method":"ahm_blockByHeight","params":{"height":1},"id":2}
 ```
 
+### Bounded block range
+
+Request up to 128 stored blocks beginning at a height. Use `next_from_height` as the next page cursor; `null` means no following stored block was returned.
+
+```json
+{"jsonrpc":"2.0","method":"ahm_blockRange","params":{"from_height":1,"limit":64},"id":5}
+```
+
+The server rejects a zero limit or any limit above 128.
+
 ### Account
 
 ```json
