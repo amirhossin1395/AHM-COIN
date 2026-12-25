@@ -21,11 +21,7 @@ pub struct Block {
     pub transactions: Vec<SignedTransaction>,
 }
 
-#[derive(Serialize)]
-struct HashableBlock<'a> {
-    header: &'a BlockHeader,
-    transactions: &'a [SignedTransaction],
-}
+const BLOCK_HASH_DOMAIN_V1: &[u8] = b"AHMCOIN_BLOCK_V1\\0";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BlockError {
@@ -193,7 +189,7 @@ pub enum BlockStoreError {
     ReplayMismatch,
 }
 
-const CHAIN_ARCHIVE_VERSION: u32 = 1;
+const CHAIN_ARCHIVE_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct ChainArchivePayload {
@@ -219,17 +215,59 @@ fn sha256_hex(bytes: &[u8]) -> String {
     digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Encode a block using the versioned AHMCOIN_BLOCK_V1 byte format.
+/// Integer fields are big-endian; variable fields are length-prefixed.
+pub fn canonical_block_bytes(block: &Block) -> Result<Vec<u8>, BlockError> {
+    if !valid_address(&block.header.producer) {
+        return Err(BlockError::State(StateError::InvalidAddress));
+    }
+    let previous_hash = decode_hash(&block.header.previous_hash)
+        .ok_or(BlockError::InvalidBlockHash)?;
+    let producer = block.header.producer.as_bytes();
+    let producer_len = u16::try_from(producer.len()).map_err(|_| BlockError::InvalidBlockHash)?;
+    let tx_count = u32::try_from(block.transactions.len()).map_err(|_| BlockError::InvalidBlockHash)?;
+
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(BLOCK_HASH_DOMAIN_V1);
+    bytes.extend_from_slice(&block.header.height.to_be_bytes());
+    bytes.extend_from_slice(&block.header.timestamp.to_be_bytes());
+    bytes.extend_from_slice(&previous_hash);
+    bytes.extend_from_slice(&producer_len.to_be_bytes());
+    bytes.extend_from_slice(producer);
+    bytes.extend_from_slice(&tx_count.to_be_bytes());
+
+    for transaction in &block.transactions {
+        let encoded = canonical_txid_body(transaction)
+            .map_err(|_| BlockError::InvalidBlockHash)?;
+        let encoded_len = u32::try_from(encoded.len()).map_err(|_| BlockError::InvalidBlockHash)?;
+        bytes.extend_from_slice(&encoded_len.to_be_bytes());
+        bytes.extend_from_slice(&encoded);
+    }
+    Ok(bytes)
+}
+
 pub fn block_hash(block: &Block) -> Result<String, BlockError> {
-    let canonical = HashableBlock { header: &block.header, transactions: &block.transactions };
-    let bytes = serde_json::to_vec(&canonical).map_err(|_| BlockError::InvalidBlockHash)?;
-    let digest = Sha256::digest(bytes);
+    let digest = Sha256::digest(canonical_block_bytes(block)?);
     Ok(digest.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn decode_hash(value: &str) -> Option<[u8; 32]> {
+    if !is_hash(value) { return None; }
+    let mut result = [0u8; 32];
+    for (index, pair) in value.as_bytes().chunks_exact(2).enumerate() {
+        let high = (pair[0] as char).to_digit(16)? as u8;
+        let low = (pair[1] as char).to_digit(16)? as u8;
+        result[index] = (high << 4) | low;
+    }
+    Some(result)
 }
 
 fn is_hash(value: &str) -> bool {
     value.len() == 64 && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
-fn valid_address(value: &str) -> bool { value.starts_with("ahm1") && value.len() > 4 }
+fn valid_address(value: &str) -> bool {
+    value.starts_with("ahm1") && value.len() > 4 && value.len() <= 128 && value.is_ascii()
+}
 
 #[cfg(test)]
 mod tests {
@@ -252,6 +290,39 @@ mod tests {
             header: BlockHeader { height, previous_hash: parent, timestamp, producer: "ahm1producer".into() },
             transactions: vec![tx],
         }
+    }
+
+    #[test]
+    fn versioned_block_hash_matches_stable_golden_vector() {
+        let tx = fixture();
+        let b = block(tx, "00".repeat(32), 1, 101);
+        assert_eq!(
+            block_hash(&b).unwrap(),
+            "65ff1051e308e7900f0a145a5fb657bd8627f169483e21d813eeb72d012e30d4"
+        );
+        assert_eq!(canonical_block_bytes(&b).unwrap().len(), 475);
+    }
+
+    #[test]
+    fn block_hash_commits_to_header_and_transaction_content() {
+        let tx = fixture();
+        let original = block(tx.clone(), "00".repeat(32), 1, 101);
+        let mut changed = original.clone();
+        changed.header.timestamp += 1;
+        assert_ne!(block_hash(&original).unwrap(), block_hash(&changed).unwrap());
+        changed = original.clone();
+        changed.transactions[0].payload.amount += 1;
+        assert_ne!(block_hash(&original).unwrap(), block_hash(&changed).unwrap());
+    }
+
+    #[test]
+    fn rejects_noncanonical_parent_hash_and_invalid_producer() {
+        let tx = fixture();
+        let mut b = block(tx.clone(), "AA".repeat(32), 1, 101);
+        assert_eq!(block_hash(&b), Err(BlockError::InvalidBlockHash));
+        b = block(tx, "00".repeat(32), 1, 101);
+        b.header.producer = "ahm1bad\\nproducer".into();
+        assert_eq!(block_hash(&b), Err(BlockError::State(StateError::InvalidAddress)));
     }
 
     #[test]
