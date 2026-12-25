@@ -1,0 +1,20 @@
+# Rust TCP Peer Transport
+
+**Status:** Experimental local TCP transport prototype.  
+**Copyright:** C-2026
+
+## Implemented
+
+- Length-prefixed JSON frames with a configurable maximum size and validation before allocation.
+- Five-second handshake timeout and bounded handshake payload.
+- Protocol-version and chain-ID checks; rejects empty/oversized peer IDs and self-connections.
+- TCP connect and accept helpers, plus send/receive methods.
+- Typed messages for ping/pong, signed transaction transfer, block requests, and block batches.
+- Localhost integration test proving two peers can handshake and exchange ping/pong messages.
+- Tests for malformed, empty, and oversized frames and invalid handshakes.
+
+## Important boundaries
+
+This is a minimal TCP transport foundation, not a complete P2P network. It does not yet provide peer discovery, authenticated node identities, TLS or Noise encryption, persistent peer management, connection quotas, per-peer rate limits, transaction gossip, block synchronization, fork choice, or consensus. The current handshake proves only that both peers claim the same configured chain ID and protocol version; it does not prove identity or trust.
+
+Do not expose this prototype to the public Internet as a production node. Every received transaction and block must be validated independently by the canonical Rust ledger and block executor.
