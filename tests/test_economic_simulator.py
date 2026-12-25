@@ -18,7 +18,7 @@ class EconomicSimulatorTests(unittest.TestCase):
         self.assertEqual(D(r["issuance_ahm"]["validators_per_day"]), D("2880.00"))
 
     def test_weighted_index_baseline(self):
-        self.assertEqual(weighted_index(IndexInputs()), D("100.00"))
+        self.assertEqual(weighted_index(IndexInputs(reserves=D("100"))), D("100.00"))
 
     def test_weighted_index_uses_all_seven_weights(self):
         values = IndexInputs(
@@ -26,6 +26,12 @@ class EconomicSimulatorTests(unittest.TestCase):
             utility=D("108"), reserves=D("100"), network=D("104"), adoption=D("106")
         )
         self.assertEqual(weighted_index(values), D("103.95"))
+
+    def test_default_configuration_does_not_assume_verified_reserves(self):
+        r = simulate(Parameters())
+        self.assertEqual(r["status"], "incomplete_missing_verified_reserves")
+        self.assertIsNone(r["valuation_index"])
+        self.assertIsNone(r["reference_price_toman"])
 
     def test_missing_reserves_disables_full_index_and_reference_price(self):
         r = simulate(Parameters(), index_inputs=IndexInputs(reserves=None))
