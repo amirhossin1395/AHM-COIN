@@ -1,0 +1,13 @@
+# AHMCOIN economic parameter smoke check.
+# This is a developer-side consistency check, not consensus code.
+
+let block_interval_seconds = 60
+let reward_per_block = 10
+let blocks_per_year = 525600
+let annual_issuance = reward_per_block * blocks_per_year
+
+if annual_issuance == 5256000 {
+    print "PASS: annual issuance matches the documented prototype parameters."
+} else {
+    print "FAIL: annual issuance parameters do not match."
+}
