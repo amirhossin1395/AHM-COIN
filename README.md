@@ -20,6 +20,8 @@
 - Python signed-transaction envelope with Rust Ed25519 verification and in-memory ledger execution.
 - Atomic ordered batches of signed transactions: a failed transaction leaves the entire staged ledger unchanged.
 - Deterministic local Rust block execution with parent/height/time checks, ordered signed-transaction execution, SHA-256 block IDs, and atomic tip/ledger updates.
+- Bounded in-memory Rust mempool with signature/domain checks, nonce-aware admission, deterministic local selection, and reconciliation after block inclusion.
+- Experimental TCP peer transport with bounded length-prefixed frames, chain/protocol handshake checks, and localhost ping/pong integration tests; peer identity is not cryptographically authenticated and transport is not encrypted.
 - Rust ledger snapshot persistence with version and SHA-256 integrity check (not authenticated storage).
 - Rust local CLI for empty-ledger initialization, status, snapshot verification, and signed-transaction application to an already funded state.
 - Isolated account-state prototype with explicit genesis allocations, balance checks, sequential nonces, replay rejection, and deterministic fee accounting.
