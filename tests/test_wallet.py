@@ -1,13 +1,24 @@
 """Tests for encrypted wallet and signed transaction primitives."""
+import json
 import tempfile
 import unittest
 from pathlib import Path
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from wallet.crypto import Wallet, verify_signature
 from wallet.transactions import create_signed_transaction, verify_signed_transaction
 
 
 class WalletTests(unittest.TestCase):
+    def test_python_wallet_matches_shared_golden_vector(self):
+        vector_path = Path(__file__).parent / "vectors" / "signed_transaction_v1.json"
+        expected = json.loads(vector_path.read_text(encoding="utf-8"))
+        wallet = Wallet(Ed25519PrivateKey.from_private_bytes(bytes([7]) * 32))
+        actual = create_signed_transaction(wallet, "ahm1recipient", 25, nonce=0, fee=1)
+        self.assertEqual(actual, expected)
+        self.assertTrue(verify_signed_transaction(actual))
+
     def test_encrypted_keystore_round_trip(self):
         wallet = Wallet.generate()
         with tempfile.TemporaryDirectory() as folder:
