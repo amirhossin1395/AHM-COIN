@@ -56,6 +56,8 @@ pub enum P2pMessage {
     Ping { nonce: u64 },
     Pong { nonce: u64 },
     Transaction { transaction: SignedTransaction },
+    TransactionAccepted { txid: String },
+    TransactionRejected { txid: String, reason: String },
     RequestBlocks { start_height: u64, max_count: u32 },
     BlockBatch { blocks: Vec<Block> },
 }
