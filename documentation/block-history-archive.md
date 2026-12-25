@@ -5,7 +5,7 @@
 
 ## What is stored
 
-A versioned archive stores the chain ID, explicit genesis ledger, genesis hash and timestamp, ordered block history, final height, final tip hash, and final timestamp. A SHA-256 checksum detects accidental archive corruption.
+Archive format version 2 stores the chain ID, explicit genesis ledger, genesis hash and timestamp, ordered block history, final height, final tip hash, and final timestamp. A SHA-256 checksum detects accidental archive corruption. Version 2 accompanies the switch to the canonical `AHMCOIN_BLOCK_V1` block-hash encoding.
 
 ## Loading and validation
 
