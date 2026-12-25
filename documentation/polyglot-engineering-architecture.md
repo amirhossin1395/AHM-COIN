@@ -19,7 +19,7 @@ AHMCOIN uses multiple languages only where each has a clear engineering boundary
 | C++20 | Optional performance-sensitive native components and interoperability layers, behind stable interfaces and benchmark gates | A second source of protocol truth |
 | AHMDev 3.0 | Human-readable project automation, local developer scripts, reproducible workflows, and safe configuration/task files | A consensus VM, wallet key custodian, or execution environment for untrusted scripts |
 
-## 3. Authority and data flow
+## 3. Implemented native modules\n\nThe repository now contains standalone C11 helpers for bounded hexadecimal encoding and checked 64-bit addition, plus a C++20 operational latency summary (count/min/max/mean). Both have standalone test programs and are compiled with strict warnings in GitHub Actions. They are diagnostic/tooling components only and are not linked into Rust or used by consensus. See [native C/C++ implementation notes](native-c-cpp.md).\n\n## 4. Authority and data flow
 
 ```text
                          TypeScript applications
@@ -45,7 +45,7 @@ AHMCOIN uses multiple languages only where each has a clear engineering boundary
 
 Rust is the only authority for accepted transactions, balances, block validity, and consensus. Other components consume validated outputs or submit requests through documented interfaces.
 
-## 4. AHMDev integration boundary
+## 5. AHMDev integration boundary
 
 The AHMDev repository currently describes a bilingual Persian/English language with `.ahmdev` source files. Its 3.0 line documents project tooling, formatting, type checking, debugging, bytecode, and a VM. AHMCOIN must pin a reviewed AHMDev release or commit before relying on it.
 
@@ -53,7 +53,7 @@ The first integration is now present as bilingual developer-side economic consis
 
 Before adding AHMDev scripts to the repository, verify the exact syntax and CLI behavior against the pinned 3.0 source and add executable tests. A documentation claim alone is not an integration test.
 
-## 5. Protocol boundaries
+## 6. Protocol boundaries
 
 - Define canonical transaction and block encodings before cross-language implementations are added.
 - Use fixed-width integer amounts and explicit overflow checks. Do not use floating-point values for balances, fees, or consensus calculations.
@@ -63,15 +63,15 @@ Before adding AHMDev scripts to the repository, verify the exact syntax and CLI 
 - C and C++ FFI calls must validate lengths, ownership, error returns, and panic/exception boundaries.
 - AHMDev automation must be deterministic where used in CI and must not silently change protocol parameters.
 
-## 6. Repository layout target
+## 7. Repository layout target
 
 ```text
 rust/                 # authoritative node and protocol crates
 wallet/               # wallet formats and signing interoperability tests
 sdk/typescript/       # typed RPC SDK and application client
 services/go-indexer/   # optional non-authoritative indexer
-native/c/              # narrowly scoped C11 routines, if justified
-native/cpp/            # optional C++20 acceleration, if justified
+native/c/              # bounded C11 byte/arithmetic helpers
+native/cpp/            # C++20 operational telemetry helper, if justified
 scripts/ahmdev/        # reviewed AHMDev developer automation
 scripts/python/        # research and offline tooling
 tests/vectors/         # language-neutral protocol test vectors
@@ -81,7 +81,7 @@ documentation/fa/      # Persian specifications
 
 Existing paths may be retained during migration; this is a target layout, not a claim that all directories already contain production code.
 
-## 7. Implementation phases
+## 8. Implementation phases
 
 1. **Protocol foundation:** freeze canonical serialization, address rules, signature format, nonce semantics, amount units, and error codes.
 2. **Rust state machine:** make transfer application atomic and alias-safe; connect signature verification and account state to block execution.
@@ -91,7 +91,7 @@ Existing paths may be retained during migration; this is a target layout, not a 
 6. **Network and operations:** implement authenticated P2P, synchronization, RPC, observability, backups, and reproducible node releases.
 7. **Independent review:** security audit, economic stress testing, privacy review, legal review, and independent Sharia review before any real-value use.
 
-## 8. Current status and non-goals
+## 9. Current status and non-goals
 
 This document defines intended responsibilities. It does not mean that Go services, C/C++ modules, AHMDev automation, production RPC, P2P networking, or a mainnet are already implemented. Existing Rust, Python, and TypeScript components remain prototypes and must pass local tests and CI before being treated as working integrations.
 
