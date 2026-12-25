@@ -8,7 +8,7 @@
 [English](README.md) | [فارسی](README.fa.md)  
 **Repository:** https://github.com/amirhossin1395/AHM-COIN  
 **Documentation:** [Bilingual documentation index](documentation/README.md) | [Consensus design draft](documentation/consensus-protocol-draft.md) | [Security threat model](documentation/security-threat-model.md) | [Network/mainnet readiness](documentation/mainnet-readiness.md) | [Chain sync](documentation/chain-sync.md)  
-- [Local JSON-RPC API](documentation/json-rpc.md)
+- [Local JSON-RPC API](documentation/json-rpc.md) | [TypeScript SDK guide](sdk/typescript/README.md)
 **Source-language statistics:** [English report](documentation/technology-statistics.md) | [گزارش فارسی](documentation/fa/technology-statistics.md)
 
 > This repository contains prototypes and research documents. It is not a launched cryptocurrency, is not suitable for real funds, and has not undergone independent security, legal, or Sharia audits.
@@ -31,6 +31,7 @@
 - Standalone C++20 operational latency-summary utility with tests.
 - Read-only Go archive inspector with bounded input, SHA-256 checksum verification, metadata reporting, and unit tests.
 - AHMDev 3.0 developer scripts in Persian and English, validated against a pinned compiler/toolchain in CI.
+- Initial typed TypeScript SDK aligned with the current read-only JSON-RPC methods; local Node.js/desktop use only (not browser or public RPC).
 - GitHub Actions checks for Rust, TypeScript, AHMDev, C11, C++20, Go, and source-statistics consistency.
 
 ## Quick start
