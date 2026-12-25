@@ -1,0 +1,1 @@
+"""AHMCOIN blockchain prototype package."""
