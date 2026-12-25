@@ -35,6 +35,7 @@ AHMCOIN is a blockchain research and prototyping project. Documentation distingu
 | ابزارهای بومی C11 و C++20 | [فارسی](fa/native-c-cpp.md) | [English](native-c-cpp.md) |
 | بررسی تراکنش امضاشده در Rust | [فارسی](fa/rust-signed-transaction-verification.md) | [English](rust-signed-transaction-verification.md) |
 | اجرای بلاک | [فارسی](fa/block-execution.md) | [English](block-execution.md) |
+| ذخیره و بازپخش تاریخچه بلاک | [فارسی](fa/block-history-archive.md) | [English](block-history-archive.md) |
 | ذخیره‌سازی وضعیت دفترکل Rust | [فارسی](fa/ledger-persistence.md) | [English](ledger-persistence.md) |
 | رابط خط فرمان دفترکل محلی Rust | [فارسی](fa/rust-local-ledger-cli.md) | [English](rust-local-ledger-cli.md) |
 | آمار زبان‌های منبع و فناوری | [فارسی](fa/technology-statistics.md) | [English](technology-statistics.md) |
