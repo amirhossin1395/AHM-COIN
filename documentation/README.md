@@ -11,8 +11,8 @@ AHMCOIN is a blockchain research and prototyping project. Documentation distingu
 
 - [شروع و معرفی فارسی](../README.fa.md)
 - [English project README](../README.md)
-- فایل‌های انگلیسی در پوشه `documentation/` نگهداری می‌شوند.
-- ترجمه‌های فارسی در `documentation/fa/` نگهداری می‌شوند.
+- فایل‌های انگلیسی در پوشه documentation/ نگهداری می‌شوند.
+- ترجمه‌های فارسی در documentation/fa/ نگهداری می‌شوند.
 - نام فایل‌ها، کد، فرمان‌ها، شناسه‌ها و اصطلاحات برنامه‌نویسی در هر دو زبان یکسان می‌مانند.
 - هر تغییر در کد یا مشخصات باید هم‌زمان در هر دو زبان مستند شود.
 - در صورت اختلاف نسخه‌ها، وضعیت واقعی کد و تست‌ها مرجع ادعای پیاده‌سازی است.
@@ -32,8 +32,12 @@ AHMCOIN is a blockchain research and prototyping project. Documentation distingu
 | شاخص ارزش‌گذاری | [فارسی](fa/valuation-index-specification.md) | [English](valuation-index-specification.md) |
 | کیف پول و تراکنش امضاشده | [فارسی](fa/wallet-and-signed-transactions.md) | [English](wallet-and-signed-transactions.md) |
 | معماری مهندسی چندزبانه | [فارسی](fa/polyglot-engineering-architecture.md) | [English](polyglot-engineering-architecture.md) |
-| ابزارهای بومی C11 و C++20 | [فارسی](fa/native-c-cpp.md) | [English](native-c-cpp.md) |\n| بررسی تراکنش امضاشده در Rust | [فارسی](fa/rust-signed-transaction-verification.md) | [English](rust-signed-transaction-verification.md) |
-| اجرای بلاک | [فارسی](fa/block-execution.md) | [English](block-execution.md) |\n| ذخیره‌سازی وضعیت دفترکل Rust | [فارسی](fa/ledger-persistence.md) | [English](ledger-persistence.md) |\n| رابط خط فرمان دفترکل محلی Rust | [فارسی](fa/rust-local-ledger-cli.md) | [English](rust-local-ledger-cli.md) |
+| ابزارهای بومی C11 و C++20 | [فارسی](fa/native-c-cpp.md) | [English](native-c-cpp.md) |
+| بررسی تراکنش امضاشده در Rust | [فارسی](fa/rust-signed-transaction-verification.md) | [English](rust-signed-transaction-verification.md) |
+| اجرای بلاک | [فارسی](fa/block-execution.md) | [English](block-execution.md) |
+| ذخیره‌سازی وضعیت دفترکل Rust | [فارسی](fa/ledger-persistence.md) | [English](ledger-persistence.md) |
+| رابط خط فرمان دفترکل محلی Rust | [فارسی](fa/rust-local-ledger-cli.md) | [English](rust-local-ledger-cli.md) |
+| آمار زبان‌های منبع و فناوری | [فارسی](fa/technology-statistics.md) | [English](technology-statistics.md) |
 
 ## وضعیت صداقت فنی / Technical truthfulness
 
