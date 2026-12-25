@@ -1,11 +1,14 @@
 use ahmcoin_core::{
     Block, BlockHeader, ChainState, Handshake, Ledger, MempoolConfig, NodeRuntime,
-    PeerConnection, P2pMessage, SignedTransaction,
+    PeerConnection, PeerManager, P2pMessage, SignedTransaction,
 };
 use std::env;
 use std::fs;
+use std::collections::HashSet;
 use std::net::{SocketAddr, TcpListener};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::thread;
 
 fn usage() {
     eprintln!("AHMCOIN experimental local ledger and TCP node");
@@ -15,9 +18,9 @@ fn usage() {
     eprintln!("  ahmcoin-node verify --data <snapshot.json>");
     eprintln!("  ahmcoin-node apply  --data <snapshot.json> --tx <signed-tx.json> --producer <ahm1...>");
     eprintln!("  ahmcoin-node init-chain --data <chain-archive.json>");
-    eprintln!("  ahmcoin-node serve --data <chain-archive.json> --listen <127.0.0.1:30333> [--node-id <id>]");
+    eprintln!("  ahmcoin-node serve --data <chain-archive.json> --listen <127.0.0.1:30333> [--node-id <id>] [--max-peers <1..1024>] [--allow-peer <id> ...]");
     eprintln!("  ahmcoin-node ping --peer <127.0.0.1:30333> [--node-id <id>]");
-    eprintln!("The TCP prototype is sequential and unauthenticated. Keep it on localhost or a trusted private network.");
+    eprintln!("The TCP prototype uses bounded worker threads but still has unauthenticated claimed peer IDs. Keep it on localhost or a trusted private network.");
     eprintln!("This is not a production full node, public mainnet client, or consensus implementation.");
 }
 
@@ -58,19 +61,96 @@ fn serve_one(
     Ok(())
 }
 
+fn serve_peer(
+    mut peer: PeerConnection,
+    runtime: Arc<Mutex<NodeRuntime>>,
+    archive_path: PathBuf,
+) -> Result<(), String> {
+    let message = peer.receive()
+        .map_err(|e| format!("peer message receive failed: {e:?}"))?;
+    let changes_chain = matches!(&message, P2pMessage::BlockBatch { .. });
+    let response = {
+        let mut live = runtime.lock().map_err(|_| "node runtime lock poisoned".to_string())?;
+        let mut staged = live.clone();
+        let response = staged.handle_message(message)
+            .map_err(|e| format!("peer message rejected: {e:?}"))?;
+        if changes_chain {
+            staged.chain().save_to_path(&archive_path)
+                .map_err(|e| format!("cannot persist updated chain archive: {e:?}"))?;
+        }
+        *live = staged;
+        response
+    };
+    if let Some(response) = response {
+        peer.send(&response)
+            .map_err(|e| format!("cannot send peer response: {e:?}"))?;
+    }
+    eprintln!("Handled one message from {}", peer.remote.node_id);
+    Ok(())
+}
+
 fn serve(
     listener: TcpListener,
-    mut runtime: NodeRuntime,
+    runtime: NodeRuntime,
     archive_path: &Path,
     node_id: &str,
+    max_peers: usize,
+    allowlist: Option<HashSet<String>>,
 ) -> Result<(), String> {
+    let manager = Arc::new(Mutex::new(
+        PeerManager::new(node_id, max_peers, allowlist)
+            .map_err(|e| format!("invalid peer manager configuration: {e:?}"))?
+    ));
+    let runtime = Arc::new(Mutex::new(runtime));
     eprintln!("AHMCOIN experimental node listening on {}", listener.local_addr().map_err(|e| e.to_string())?);
     eprintln!("Chain ID: {}", ahmcoin_core::signed_transaction::CHAIN_ID);
     eprintln!("Node ID: {node_id}");
-    eprintln!("Sequential single-message TCP mode; no TLS, peer authentication, discovery, or consensus.");
+    eprintln!("Bounded concurrent TCP mode; max peers: {max_peers}; one message per connection.");
+    eprintln!("Peer IDs are unauthenticated claims. No TLS/Noise, peer discovery, or consensus.");
+
     loop {
-        if let Err(error) = serve_one(&listener, &mut runtime, archive_path, node_id) {
-            eprintln!("{error}");
+        let peer = match PeerConnection::accept(&listener, &Handshake::local(node_id)) {
+            Ok(peer) => peer,
+            Err(error) => {
+                eprintln!("Rejected TCP peer handshake: {error:?}");
+                continue;
+            }
+        };
+        let peer_id = peer.remote.node_id.clone();
+        let address = match peer.peer_addr() {
+            Ok(address) => address,
+            Err(error) => {
+                eprintln!("Cannot read peer address: {error:?}");
+                continue;
+            }
+        };
+        let admission = manager.lock()
+            .map_err(|_| "peer manager lock poisoned".to_string())?
+            .register(&peer.remote, address);
+        if let Err(error) = admission {
+            eprintln!("Rejected peer {peer_id}: {error:?}");
+            continue;
+        }
+
+        let worker_runtime = Arc::clone(&runtime);
+        let worker_manager = Arc::clone(&manager);
+        let worker_archive = archive_path.to_path_buf();
+        let worker_peer_id = peer_id.clone();
+        let spawned = thread::Builder::new()
+            .name(format!("ahm-peer-{peer_id}"))
+            .spawn(move || {
+                if let Err(error) = serve_peer(peer, worker_runtime, worker_archive) {
+                    eprintln!("Peer {worker_peer_id} failed: {error}");
+                }
+                if let Ok(mut peers) = worker_manager.lock() {
+                    peers.unregister(&worker_peer_id);
+                }
+            });
+        if let Err(error) = spawned {
+            if let Ok(mut peers) = manager.lock() {
+                peers.unregister(&peer_id);
+            }
+            eprintln!("Could not start peer worker: {error}");
         }
     }
 }
@@ -156,12 +236,21 @@ fn run() -> Result<(), String> {
             } else {
                 "ahmcoin-local-node".to_owned()
             };
+            let max_peers = if args.iter().any(|v| v == "--max-peers") {
+                value(&args, "--max-peers")?.parse::<usize>()
+                    .map_err(|_| "--max-peers must be an integer from 1 to 1024".to_string())?
+            } else { 16 };
+            let allowed_ids = args.windows(2)
+                .filter(|pair| pair[0] == "--allow-peer")
+                .map(|pair| pair[1].clone())
+                .collect::<HashSet<_>>();
+            let allowlist = if allowed_ids.is_empty() { None } else { Some(allowed_ids) };
             let chain = ChainState::load_from_path(&data)
                 .map_err(|e| format!("cannot load chain archive: {e:?}"))?;
             let listener = TcpListener::bind(listen)
                 .map_err(|e| format!("cannot bind TCP listener: {e}"))?;
             let runtime = NodeRuntime::new(chain, MempoolConfig::default());
-            serve(listener, runtime, Path::new(&data), &node_id)?;
+            serve(listener, runtime, Path::new(&data), &node_id, max_peers, allowlist)?;
         }
         "ping" => {
             let peer_address = value(&args, "--peer")?.parse::<SocketAddr>()
