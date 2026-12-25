@@ -3,7 +3,7 @@
 **AHMCOIN** is an experimental open-source blockchain research project.  
 **Copyright:** C-2026
 
-**Languages:** Rust, Python, TypeScript, Go, C11, C++20, and AHMDev tooling (planned integration)  
+**Languages:** Rust, Python, TypeScript, Go, C11, C++20, and AHMDev developer tooling (initial CI integration)  
 [English](README.md) | [فارسی](README.fa.md)  
 **Repository:** https://github.com/amirhossin1395/AHM-COIN  
 **Documentation:** [Bilingual documentation index](documentation/README.md)
