@@ -42,6 +42,7 @@ AHMCOIN is a blockchain research and prototyping project. Documentation distingu
 | ذخیره‌سازی وضعیت دفترکل Rust | [فارسی](fa/ledger-persistence.md) | [English](ledger-persistence.md) |
 | ذخیره‌سازی دائمی ممپول | [فارسی](fa/mempool-persistence.md) | [English](mempool-persistence.md) |
 | همگام‌سازی زنجیره از همتای مورداعتماد | [فارسی](fa/chain-sync.md) | [English](chain-sync.md) |
+| رابط JSON-RPC محلی | [فارسی](fa/json-rpc.md) | [English](json-rpc.md) |
 | وضعیت شبکه و آمادگی انتشار عمومی | [فارسی](fa/mainnet-readiness.md) | [English](mainnet-readiness.md) |
 | رابط خط فرمان دفترکل محلی Rust | [فارسی](fa/rust-local-ledger-cli.md) | [English](rust-local-ledger-cli.md) |
 | بازرس آرشیو Go | [فارسی](fa/go-archive-inspector.md) | [English](go-archive-inspector.md) |
@@ -51,4 +52,4 @@ AHMCOIN is a blockchain research and prototyping project. Documentation distingu
 
 وجود یک سند به معنی پیاده‌سازی قابلیت نیست. اجرای دفترکل و بلاک در Rust محلی است؛ ممپول دائمی و انتقال TCP به‌وسیله NodeRuntime و یک سرویس آزمایشی با workerهای هم‌زمان و سقف مشخص به هم متصل شده‌اند؛ هر اتصال یک پیام می‌پذیرد و سرویس برای شبکه عمومی آماده نیست. دستور sync همگام‌سازی صفحه‌بندی‌شده و append-only از همتای مورداعتماد را فراهم می‌کند، نه Fork Choice یا Reorganization. ابزار Go فقط آرشیو را بررسی می‌کند و مرجع اعتبارسنجی زنجیره نیست. هیچ شبکه اصلی، ذخیره واقعی، اوراکل قیمت زنده یا تأییدیه امنیتی/شرعی از این اسناد نتیجه نمی‌شود.
 
-A document does not prove a feature is implemented. Rust now has an experimental bounded-concurrency TCP daemon joining local block execution, persistent mempool recovery, and P2P messages. It processes one message per connection. A manual paginated trusted-peer sync command appends and validates blocks, but does not implement fork choice or reorganization. This is not a production or public network node. The TCP handshake does not authenticate peer identities, and there is no production consensus, mainnet, real reserves, live price oracle, or security/Sharia certification.
+A document does not prove a feature is implemented. Rust now has an experimental bounded-concurrency TCP daemon joining local block execution, persistent mempool recovery, and P2P messages. It processes one message per connection. A manual paginated trusted-peer sync command appends and validates blocks, but does not implement fork choice or reorganization. A read-only JSON-RPC API is also available on loopback only; it has no TLS or authentication and is not suitable for public access. This is not a production or public network node. The TCP handshake does not authenticate peer identities, and there is no production consensus, mainnet, real reserves, live price oracle, or security/Sharia certification.
