@@ -105,7 +105,7 @@ fn serve(
     eprintln!("AHMCOIN experimental node listening on {}", listener.local_addr().map_err(|e| e.to_string())?);
     eprintln!("Chain ID: {}", ahmcoin_core::signed_transaction::CHAIN_ID);
     eprintln!("Node ID: {node_id}");
-    eprintln!("Bounded concurrent TCP mode; max peers: {max_peers}; one message per connection.");
+    eprintln!("Bounded concurrent TCP mode; max peers: {max_peers}; one message per connection; persistent mempool enabled.");
     eprintln!("Peer IDs are unauthenticated claims. No TLS/Noise, peer discovery, or consensus.");
 
     loop {
@@ -249,7 +249,10 @@ fn run() -> Result<(), String> {
                 .map_err(|e| format!("cannot load chain archive: {e:?}"))?;
             let listener = TcpListener::bind(listen)
                 .map_err(|e| format!("cannot bind TCP listener: {e}"))?;
-            let runtime = NodeRuntime::new(chain, MempoolConfig::default());
+            let mempool_path = PathBuf::from(format!("{data}.mempool.json"));
+            let runtime = NodeRuntime::open_persistent(chain, MempoolConfig::default(), &mempool_path)
+                .map_err(|e| format!("cannot restore persistent mempool: {e:?}"))?;
+            eprintln!("Persistent mempool snapshot: {}", mempool_path.display());
             serve(listener, runtime, Path::new(&data), &node_id, max_peers, allowlist)?;
         }
         "ping" => {
