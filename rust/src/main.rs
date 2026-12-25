@@ -209,9 +209,10 @@ mod tests {
         let mut runtime = NodeRuntime::new(chain, MempoolConfig::default());
         let archive = std::env::temp_dir().join(format!("ahmcoin-serve-one-{}.json", std::process::id()));
         let _ = fs::remove_file(&archive);
+        let server_archive = archive.clone();
 
         let server = thread::spawn(move || {
-            serve_one(&listener, &mut runtime, &archive, "server-node").unwrap();
+            serve_one(&listener, &mut runtime, &server_archive, "server-node").unwrap();
             runtime
         });
         let mut client = PeerConnection::connect(address, &Handshake::local("client-node")).unwrap();
