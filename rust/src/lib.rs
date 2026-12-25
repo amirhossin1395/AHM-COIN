@@ -158,6 +158,8 @@ fn validate_address(address: &str) -> Result<(), StateError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sha2::Digest;
+    fn hex_for_test(bytes: &[u8]) -> String { bytes.iter().map(|b| format!("{b:02x}")).collect() }
     fn addr(suffix: &str) -> String { format!("ahm1{suffix}") }
 
     #[test]
