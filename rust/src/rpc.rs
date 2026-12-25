@@ -91,19 +91,26 @@ pub fn handle_request(runtime: &NodeRuntime, body: &[u8]) -> Vec<u8> {
             let from_height = request.params.get("from_height").and_then(Value::as_u64);
             let limit = request.params.get("limit").and_then(Value::as_u64);
             match (from_height, limit) {
-                (Some(from_height), Some(limit)) if limit > 0 && limit <= 128 => {
-                    let blocks = runtime.chain().blocks().iter()
+                (Some(from_height), Some(limit)) if from_height > 0 && limit > 0 && limit <= 128 => {
+                    // Read one extra item to distinguish a full page from the final page.
+                    let mut blocks = runtime.chain().blocks().iter()
                         .filter(|block| block.header.height >= from_height)
-                        .take(limit as usize)
+                        .take(limit as usize + 1)
                         .collect::<Vec<_>>();
-                    let next_from_height = blocks.last()
-                        .and_then(|block| block.header.height.checked_add(1));
+                    let has_more = blocks.len() > limit as usize;
+                    if has_more { blocks.pop(); }
+                    let next_from_height = if has_more {
+                        blocks.last().and_then(|block| block.header.height.checked_add(1))
+                    } else {
+                        None
+                    };
                     success(request.id, json!({
                         "blocks": blocks,
+                        "has_more": has_more,
                         "next_from_height": next_from_height
                     }))
                 }
-                _ => failure(request.id, -32602, "Expected from_height and limit (1..=128)"),
+                _ => failure(request.id, -32602, "Expected from_height >= 1 and limit (1..=128)"),
             }
         }
         "ahm_account" => {
@@ -266,6 +273,19 @@ mod tests {
         assert_eq!(bad_missing["error"]["code"], -32602);
     }
 
+    #[test]
+    fn block_range_rejects_zero_start_height() {
+        let result = parsed(&runtime(), r#"{"jsonrpc":"2.0","method":"ahm_blockRange","params":{"from_height":0,"limit":10},"id":7}"#);
+        assert_eq!(result["error"]["code"], -32602);
+    }
+
+    #[test]
+    fn empty_block_range_has_no_next_page() {
+        let result = parsed(&runtime(), r#"{"jsonrpc":"2.0","method":"ahm_blockRange","params":{"from_height":1,"limit":10},"id":8}"#);
+        assert_eq!(result["result"]["blocks"].as_array().unwrap().len(), 0);
+        assert_eq!(result["result"]["has_more"], false);
+        assert!(result["result"]["next_from_height"].is_null());
+    }
     #[test]
     fn rpc_rejects_bad_params_and_unknown_block() {
         let node = runtime();
