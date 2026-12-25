@@ -9,9 +9,11 @@ use std::io::{Read, Write};
 use std::path::Path;
 
 pub mod block;
+pub mod mempool;
 pub mod signed_transaction;
 pub use signed_transaction::{verify_signed_transaction, SignedTransaction, TransactionError};
 pub use block::{block_hash, Block, BlockError, BlockHeader, BlockStoreError, ChainState};
+pub use mempool::{Mempool, MempoolConfig, MempoolError};
 
 pub type Amount = u128;
 
