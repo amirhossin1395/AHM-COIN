@@ -11,6 +11,7 @@
 - Local single-process test-chain prototype with SHA-256 block hashing and demonstration proof-of-work.
 - Encrypted Ed25519 wallet keystore prototype using scrypt and AES-256-GCM.
 - Signed transaction envelope and signature verification primitives.
+- Isolated in-memory account-state prototype with explicit genesis allocations, balance checks, sequential nonces, replay rejection, and deterministic 70/30 fee accounting.
 - Unit tests and GitHub Actions workflow.
 
 ## Quick start
@@ -44,7 +45,7 @@ python -m unittest discover -s tests -v
 
 ## Important limitations
 
-The current chain is local and single-node. It does not yet provide peer discovery or synchronization, production consensus, account balances, on-chain signed transaction execution, a mempool, production mining, smart contracts, a production wallet, or a block explorer. The wallet signature envelope is not yet integrated into block validation. Do not use it to hold or transfer real value.
+The current chain is local and single-node. The account-state module is currently isolated: it is not yet committed/replayed from blocks and is not integrated into block validation. There is no peer discovery or synchronization, production consensus, block-level atomic transaction execution, mempool, production mining, smart contracts, production wallet, or block explorer. Do not use this software to hold or transfer real value.
 
 ## Supply policy
 
@@ -52,7 +53,7 @@ The current economic draft specifies **no hard maximum lifetime supply**. This d
 
 ## Roadmap
 
-1. Integrate signed transactions with deterministic account state, balances, nonce checks, and fees.
+1. Integrate signed transactions and deterministic account state into block execution and validation.
 2. Add mempool policy and transaction/block validation.
 3. Add authenticated peer-to-peer networking and synchronization.
 4. Specify and test consensus, fork choice, validator rules, and attack resistance.
