@@ -116,8 +116,24 @@ pub fn load(
         max_transactions: stored.max_transactions,
         max_transaction_bytes: stored.max_transaction_bytes,
     });
-    for transaction in snapshot.payload.transactions {
-        pool.admit(ledger, transaction).map_err(MempoolStoreError::InvalidTransaction)?;
+    // Snapshot order is not trusted. Rebuild nonce dependencies iteratively,
+    // allowing a higher-nonce transaction to wait for its predecessor.
+    let mut pending = snapshot.payload.transactions;
+    loop {
+        if pending.is_empty() { break; }
+        let mut deferred = Vec::new();
+        let mut progress = false;
+        for transaction in pending {
+            match pool.admit(ledger, transaction.clone()) {
+                Ok(()) => progress = true,
+                Err(MempoolError::StateRejected) => deferred.push(transaction),
+                Err(error) => return Err(MempoolStoreError::InvalidTransaction(error)),
+            }
+        }
+        if !progress {
+            return Err(MempoolStoreError::InvalidTransaction(MempoolError::StateRejected));
+        }
+        pending = deferred;
     }
     Ok(pool)
 }
