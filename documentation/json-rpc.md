@@ -50,6 +50,8 @@ The server rejects a zero limit or any limit above 128.
 {"jsonrpc":"2.0","method":"ahm_mempoolStatus","params":{},"id":4}
 ```
 
+Requests without an `id` are JSON-RPC notifications: the method is processed, but the server returns an empty response body. Request IDs may be strings, integers, or `null`; arrays, objects, booleans, and fractional numbers are rejected as invalid requests. Successful responses preserve the supplied ID.
+
 Amounts are returned as decimal strings to avoid JSON number precision loss for u128 values.
 
 ## Safety boundary
