@@ -30,7 +30,7 @@ curl -s http://127.0.0.1:30334/ \
 
 ### Bounded block range
 
-Request up to 128 stored blocks beginning at a height. Use `next_from_height` as the next page cursor; `null` means no following stored block was returned.
+Request up to 128 stored blocks beginning at a height. The response includes `has_more`. Use `next_from_height` only when `has_more` is true; it is `null` on the final or empty page. The starting height must be at least 1.
 
 ```json
 {"jsonrpc":"2.0","method":"ahm_blockRange","params":{"from_height":1,"limit":64},"id":5}
