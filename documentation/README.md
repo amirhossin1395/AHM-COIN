@@ -31,7 +31,8 @@ AHMCOIN is a blockchain research and prototyping project. Documentation distingu
 | آزمایشگاه مهندسی معکوس | [فارسی](fa/reverse-engineering-lab.md) | [English](reverse-engineering-lab.md) |
 | شاخص ارزش‌گذاری | [فارسی](fa/valuation-index-specification.md) | [English](valuation-index-specification.md) |
 | کیف پول و تراکنش امضاشده | [فارسی](fa/wallet-and-signed-transactions.md) | [English](wallet-and-signed-transactions.md) |
-| معماری مهندسی چندزبانه | [فارسی](fa/polyglot-engineering-architecture.md) | [English](polyglot-engineering-architecture.md) |\n| بررسی تراکنش امضاشده در Rust | [فارسی](fa/rust-signed-transaction-verification.md) | [English](rust-signed-transaction-verification.md) |\n| ذخیره‌سازی وضعیت دفترکل Rust | [فارسی](fa/ledger-persistence.md) | [English](ledger-persistence.md) |\n| رابط خط فرمان دفترکل محلی Rust | [فارسی](fa/rust-local-ledger-cli.md) | [English](rust-local-ledger-cli.md) |
+| معماری مهندسی چندزبانه | [فارسی](fa/polyglot-engineering-architecture.md) | [English](polyglot-engineering-architecture.md) |
+| ابزارهای بومی C11 و C++20 | [فارسی](fa/native-c-cpp.md) | [English](native-c-cpp.md) |\n| بررسی تراکنش امضاشده در Rust | [فارسی](fa/rust-signed-transaction-verification.md) | [English](rust-signed-transaction-verification.md) |\n| ذخیره‌سازی وضعیت دفترکل Rust | [فارسی](fa/ledger-persistence.md) | [English](ledger-persistence.md) |\n| رابط خط فرمان دفترکل محلی Rust | [فارسی](fa/rust-local-ledger-cli.md) | [English](rust-local-ledger-cli.md) |
 
 ## وضعیت صداقت فنی / Technical truthfulness
 
