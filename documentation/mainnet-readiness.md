@@ -12,7 +12,9 @@ This document is the authoritative implementation-status ledger for networking a
 - Bounded mempool with signed-transaction validation and reconciliation after block inclusion.
 - Versioned mempool snapshot persistence, chain-ID/checksum validation, runtime startup recovery, and persistence on accepted local/P2P transactions.
 - Bounded TCP framing, protocol/chain-domain handshake, peer-count limit, claimed-ID allowlist, and bounded concurrent peer workers.
-- One-shot, paginated append-only sync from a manually selected trusted peer; blocks are validated locally before archive persistence.\n- Experimental read-only JSON-RPC on loopback only: chain status, block-by-height, bounded block-range pagination, account, and mempool status.
+- One-shot, paginated append-only sync from a manually selected trusted peer; blocks are validated locally before archive persistence.
+- Initial TypeScript SDK aligned with the implemented JSON-RPC methods, loopback endpoint checks, and response-ID validation; typecheck/build in CI.
+- Experimental read-only JSON-RPC on loopback only: chain status, block-by-height, bounded block-range pagination, account, and mempool status; strict HTTP parser, browser-Origin rejection, and JSON-RPC notification/ID validation.
 - CI coverage for Rust, TypeScript, Go, C/C++, AHMDev, and Python workflows.
 
 ## Not implemented
@@ -26,7 +28,7 @@ This document is the authoritative implementation-status ledger for networking a
 | Fork choice and reorganization | Append-only tip extension | Consensus-derived chain weight, deterministic tie-breaking, atomic rollback/replay, mempool reorg reconciliation |
 | Consensus | No network consensus | Fully specified and independently reviewed consensus rules |
 | Mining/block production | No mining; local block application only | Difficulty/target verification, subsidy and fee rules, nonce search, cancellation, hardware safety, block validation |
-| RPC | Experimental read-only JSON-RPC on loopback; no authentication/TLS | Production API versioning, authentication/authorization, rate limiting, API compatibility tests, and reorg-aware query semantics |
+| RPC | Experimental read-only JSON-RPC on loopback; no authentication/TLS; strict HTTP parser and JSON-RPC notification/ID semantics | Production API versioning, authentication/authorization, rate limiting, API compatibility tests, and reorg-aware query semantics |
 | Block explorer | No explorer | Indexed read model, reorg-aware indexing, pagination, query limits |
 | GUI wallet | CLI/offline wallet primitives only | Desktop/mobile UX, secure key storage, recovery, transaction review, signing and release testing |
 | Independent security audit | Not performed | External protocol, cryptography, wallet, economic, and implementation audits |
