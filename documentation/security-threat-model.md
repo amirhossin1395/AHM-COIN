@@ -30,7 +30,7 @@ Assume an attacker can connect to a reachable TCP listener; send malformed, over
 - Block execution stages state before commit.
 - Chain and mempool snapshots use version checks and SHA-256 checksums to detect accidental corruption.
 - TCP frames and peer counts have explicit bounds.
-- JSON-RPC is loopback-only and read-only.
+- JSON-RPC is loopback-only and read-only; its HTTP parser validates the exact request target, loopback Host, JSON content type, rejects browser Origin headers, and bounds individual header lines before allocation.
 - Trusted-peer sync validates blocks locally before appending.
 - CI tests Rust, TypeScript, Go, C/C++, AHMDev, and Python components.
 
