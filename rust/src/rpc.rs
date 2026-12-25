@@ -137,6 +137,91 @@ pub fn handle_request(runtime: &NodeRuntime, body: &[u8]) -> Vec<u8> {
                 _ => failure(id.clone(), -32602, "Expected a valid params.address"),
             }
         }
+        "ahm_blockHashByHeight" => {
+            let height = request.params.get("height").and_then(Value::as_u64);
+            match height {
+                Some(0) => success(id.clone(), json!({
+                    "height": 0,
+                    "hash": runtime.chain().tip_hash()
+                })),
+                Some(height) => match runtime.chain().blocks().iter().find(|block| block.header.height == height) {
+                    Some(block) => match crate::block::block_hash(block) {
+                        Ok(hash) => success(id.clone(), json!({ "height": height, "hash": hash })),
+                        Err(_) => failure(id.clone(), -32603, "Block hash unavailable"),
+                    },
+                    None => failure(id.clone(), -32004, "Block not found"),
+                },
+                None => failure(id.clone(), -32602, "Expected params.height as an unsigned integer"),
+            }
+        }
+        "ahm_blockByHash" => {
+            let hash = request.params.get("hash").and_then(Value::as_str);
+            match hash {
+                Some(hash) if hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()) => {
+                    let found = runtime.chain().blocks().iter().find(|block| {
+                        crate::block::block_hash(block).is_ok_and(|candidate| candidate == hash)
+                    });
+                    match found {
+                        Some(block) => success(id.clone(), serde_json::to_value(block).unwrap()),
+                        None => failure(id.clone(), -32004, "Block not found"),
+                    }
+                }
+                _ => failure(id.clone(), -32602, "Expected params.hash as a 64-character hexadecimal string"),
+            }
+        }
+        "ahm_transactionById" => {
+            let txid = request.params.get("txid").and_then(Value::as_str);
+            match txid {
+                Some(txid) if !txid.is_empty() && txid.len() <= 128 && txid.is_ascii() => {
+                    if let Some(tx) = runtime.mempool().transactions().into_iter().find(|tx| tx.txid == txid) {
+                        success(id.clone(), json!({
+                            "transaction": tx,
+                            "status": "pending",
+                            "block_height": Value::Null,
+                            "block_hash": Value::Null
+                        }))
+                    } else {
+                        let found = runtime.chain().blocks().iter().find_map(|block| {
+                            block.transactions.iter().find(|tx| tx.txid == txid).map(|tx| {
+                                (block, tx)
+                            })
+                        });
+                        match found {
+                            Some((block, tx)) => {
+                                let hash = crate::block::block_hash(block).unwrap_or_default();
+                                success(id.clone(), json!({
+                                    "transaction": tx,
+                                    "status": "included",
+                                    "block_height": block.header.height,
+                                    "block_hash": hash
+                                }))
+                            }
+                            None => failure(id.clone(), -32004, "Transaction not found"),
+                        }
+                    }
+                }
+                _ => failure(id.clone(), -32602, "Expected params.txid as a non-empty string"),
+            }
+        }
+        "ahm_mempoolTransactions" => {
+            let offset = request.params.get("offset").and_then(Value::as_u64).unwrap_or(0);
+            let limit = request.params.get("limit").and_then(Value::as_u64);
+            match limit {
+                Some(limit) if limit > 0 && limit <= 100 => {
+                    let transactions = runtime.mempool().transactions();
+                    let start = usize::try_from(offset).unwrap_or(usize::MAX).min(transactions.len());
+                    let end = start.saturating_add(limit as usize).min(transactions.len());
+                    let page = &transactions[start..end];
+                    success(id.clone(), json!({
+                        "transactions": page,
+                        "total": transactions.len(),
+                        "offset": start,
+                        "next_offset": if end < transactions.len() { Some(end) } else { None }
+                    }))
+                }
+                _ => failure(id.clone(), -32602, "Expected params.limit in the range 1..=100 and optional offset"),
+            }
+        }
         "ahm_mempoolStatus" => {
             if !request.params.is_null() && request.params != json!({}) {
                 failure(id.clone(), -32602, "Invalid params")
@@ -429,6 +514,30 @@ mod tests {
         assert_eq!(string_id["id"], "request-7");
         let integer_id = parsed(&runtime(), r#"{"jsonrpc":"2.0","method":"ahm_chainStatus","id":7}"#);
         assert_eq!(integer_id["id"], 7);
+    }
+
+    #[test]
+    fn transaction_lookup_and_mempool_pagination_return_bounded_results() {
+        let node = runtime();
+        let empty = parsed(&node, r#"{"jsonrpc":"2.0","method":"ahm_mempoolTransactions","params":{"limit":10},"id":41}"#);
+        assert_eq!(empty["result"]["total"], 0);
+        assert!(empty["result"]["next_offset"].is_null());
+        let bad = parsed(&node, r#"{"jsonrpc":"2.0","method":"ahm_mempoolTransactions","params":{"limit":101},"id":42}"#);
+        assert_eq!(bad["error"]["code"], -32602);
+        let missing = parsed(&node, r#"{"jsonrpc":"2.0","method":"ahm_transactionById","params":{"txid":"missing"},"id":43}"#);
+        assert_eq!(missing["error"]["code"], -32004);
+    }
+
+    #[test]
+    fn block_hash_lookup_returns_genesis_and_rejects_unknown_hash() {
+        let node = runtime();
+        let genesis = parsed(&node, r#"{"jsonrpc":"2.0","method":"ahm_blockHashByHeight","params":{"height":0},"id":44}"#);
+        assert_eq!(genesis["result"]["hash"], "00".repeat(32));
+        let unknown = parsed(&node, &format!(
+            r#"{{"jsonrpc":"2.0","method":"ahm_blockByHash","params":{{"hash":"{}"}},"id":45}}"#,
+            "11".repeat(32)
+        ));
+        assert_eq!(unknown["error"]["code"], -32004);
     }
 
     #[test]
