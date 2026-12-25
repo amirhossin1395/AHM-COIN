@@ -2,6 +2,7 @@
 //! This is a transport prototype, not a consensus or encrypted networking layer.
 use crate::{Block, SignedTransaction};
 use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::time::Duration;
@@ -71,6 +72,10 @@ pub enum P2pError {
     WrongChain,
     InvalidPeerId,
     SelfConnection,
+    InvalidPeerLimit,
+    PeerNotAllowed,
+    DuplicatePeer,
+    PeerCapacity,
 }
 
 impl From<std::io::Error> for P2pError {
@@ -169,11 +174,113 @@ impl PeerConnection {
     }
 }
 
+
+/// In-memory registry for bounded peer admission. Node IDs are claims from the
+/// unauthenticated handshake; an allowlist is an operational filter, not identity proof.
+#[derive(Debug, Clone)]
+pub struct PeerManager {
+    local_node_id: String,
+    max_peers: usize,
+    allowlist: Option<HashSet<String>>,
+    peers: HashMap<String, SocketAddr>,
+}
+
+impl PeerManager {
+    pub fn new(
+        local_node_id: impl Into<String>,
+        max_peers: usize,
+        allowlist: Option<HashSet<String>>,
+    ) -> Result<Self, P2pError> {
+        let local_node_id = local_node_id.into();
+        if local_node_id.is_empty() || local_node_id.len() > 128 {
+            return Err(P2pError::InvalidPeerId);
+        }
+        if max_peers == 0 || max_peers > 1024 {
+            return Err(P2pError::InvalidPeerLimit);
+        }
+        if let Some(ids) = &allowlist {
+            if ids.iter().any(|id| id.is_empty() || id.len() > 128 || id == &local_node_id) {
+                return Err(P2pError::InvalidPeerId);
+            }
+        }
+        Ok(Self { local_node_id, max_peers, allowlist, peers: HashMap::new() })
+    }
+
+    pub fn register(&mut self, remote: &Handshake, address: SocketAddr) -> Result<(), P2pError> {
+        if remote.node_id.is_empty() || remote.node_id.len() > 128 {
+            return Err(P2pError::InvalidPeerId);
+        }
+        if remote.node_id == self.local_node_id {
+            return Err(P2pError::SelfConnection);
+        }
+        if self.allowlist.as_ref().is_some_and(|ids| !ids.contains(&remote.node_id)) {
+            return Err(P2pError::PeerNotAllowed);
+        }
+        if self.peers.contains_key(&remote.node_id) {
+            return Err(P2pError::DuplicatePeer);
+        }
+        if self.peers.len() >= self.max_peers {
+            return Err(P2pError::PeerCapacity);
+        }
+        self.peers.insert(remote.node_id.clone(), address);
+        Ok(())
+    }
+
+    pub fn unregister(&mut self, node_id: &str) -> bool {
+        self.peers.remove(node_id).is_some()
+    }
+
+    pub fn contains(&self, node_id: &str) -> bool {
+        self.peers.contains_key(node_id)
+    }
+
+    pub fn len(&self) -> usize { self.peers.len() }
+    pub fn is_empty(&self) -> bool { self.peers.is_empty() }
+    pub fn max_peers(&self) -> usize { self.max_peers }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::io::Cursor;
     use std::thread;
+
+    #[test]
+    fn peer_manager_enforces_allowlist_capacity_duplicates_and_removal() {
+        let allowed = HashSet::from(["peer-a".to_owned(), "peer-b".to_owned()]);
+        let mut manager = PeerManager::new("local", 1, Some(allowed)).unwrap();
+        let address: SocketAddr = "127.0.0.1:30333".parse().unwrap();
+        let peer_a = Handshake::local("peer-a");
+        let peer_b = Handshake::local("peer-b");
+        let peer_c = Handshake::local("peer-c");
+
+        assert_eq!(manager.register(&peer_c, address), Err(P2pError::PeerNotAllowed));
+        manager.register(&peer_a, address).unwrap();
+        assert_eq!(manager.register(&peer_a, address), Err(P2pError::DuplicatePeer));
+        assert_eq!(manager.register(&peer_b, address), Err(P2pError::PeerCapacity));
+        assert!(manager.contains("peer-a"));
+        assert_eq!(manager.len(), 1);
+        assert!(manager.unregister("peer-a"));
+        assert!(!manager.unregister("peer-a"));
+        manager.register(&peer_b, address).unwrap();
+        assert_eq!(manager.len(), 1);
+    }
+
+    #[test]
+    fn peer_manager_rejects_invalid_limits_and_local_identity() {
+        assert_eq!(
+            PeerManager::new("local", 0, None).err(),
+            Some(P2pError::InvalidPeerLimit)
+        );
+        assert_eq!(
+            PeerManager::new("local", 1025, None).err(),
+            Some(P2pError::InvalidPeerLimit)
+        );
+        let mut manager = PeerManager::new("local", 2, None).unwrap();
+        let local = Handshake::local("local");
+        let address: SocketAddr = "127.0.0.1:30333".parse().unwrap();
+        assert_eq!(manager.register(&local, address), Err(P2pError::SelfConnection));
+    }
 
     #[test]
     fn frame_roundtrip_preserves_message() {
