@@ -5,7 +5,7 @@
 use crate::{Ledger, Mempool, MempoolConfig, MempoolError, SignedTransaction};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
 use std::path::Path;
 
@@ -46,7 +46,7 @@ fn checksum(bytes: &[u8]) -> String {
 }
 
 /// Save a deterministic snapshot using a temporary file, fsync, and rename.
-pub fn save(path: impl AsRef<Path>, pool: &Mempool) -> Result<(), MempoolStoreError> {
+pub fn save(path: impl AsRef<Path>, pool: &Mempool, config: MempoolConfig) -> Result<(), MempoolStoreError> {
     let path = path.as_ref();
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
@@ -54,7 +54,6 @@ pub fn save(path: impl AsRef<Path>, pool: &Mempool) -> Result<(), MempoolStoreEr
         }
     }
     let transactions = pool.transactions();
-    let config = MempoolConfig::default();
     let payload = Payload {
         format_version: FORMAT_VERSION,
         chain_id: crate::signed_transaction::CHAIN_ID.to_owned(),
@@ -77,11 +76,6 @@ pub fn save(path: impl AsRef<Path>, pool: &Mempool) -> Result<(), MempoolStoreEr
         file.write_all(&encoded)?;
         file.sync_all()?;
         fs::rename(&temp_path, path)?;
-        if let Some(parent) = path.parent() {
-            if !parent.as_os_str().is_empty() {
-                File::open(parent)?.sync_all()?;
-            }
-        }
         Ok::<(), std::io::Error>(())
     })();
     if let Err(error) = result {
