@@ -38,6 +38,7 @@ AHMCOIN is a blockchain research and prototyping project. Documentation distingu
 | ذخیره و بازپخش تاریخچه بلاک | [فارسی](fa/block-history-archive.md) | [English](block-history-archive.md) |
 | حافظه موقت تراکنش‌ها (Mempool) | [فارسی](fa/transaction-mempool.md) | [English](transaction-mempool.md) |
 | ارتباط TCP بین نودها | [فارسی](fa/p2p-transport.md) | [English](p2p-transport.md) |
+| زمان اجرای یکپارچه نود Rust | [فارسی](fa/node-runtime.md) | [English](node-runtime.md) |
 | ذخیره‌سازی وضعیت دفترکل Rust | [فارسی](fa/ledger-persistence.md) | [English](ledger-persistence.md) |
 | رابط خط فرمان دفترکل محلی Rust | [فارسی](fa/rust-local-ledger-cli.md) | [English](rust-local-ledger-cli.md) |
 | آمار زبان‌های منبع و فناوری | [فارسی](fa/technology-statistics.md) | [English](technology-statistics.md) |
