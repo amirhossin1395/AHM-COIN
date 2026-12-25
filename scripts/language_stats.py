@@ -124,8 +124,14 @@ def main() -> int:
     for language, output in OUTPUTS.items():
         expected = render(totals, language)
         if args.check:
-            if not output.exists() or output.read_text(encoding="utf-8") != expected:
+            actual = output.read_text(encoding="utf-8") if output.exists() else ""
+            if actual != expected:
                 print(f"STALE: {output.relative_to(ROOT)}")
+                print(f"  expected bytes={len(expected.encode('utf-8'))}, actual bytes={len(actual.encode('utf-8'))}")
+                mismatch = next((i for i, pair in enumerate(zip(expected, actual)) if pair[0] != pair[1]), min(len(expected), len(actual)))
+                print(f"  first mismatch at character {mismatch}")
+                print(f"  expected={expected[max(0, mismatch - 40):mismatch + 80]!r}")
+                print(f"  actual  ={actual[max(0, mismatch - 40):mismatch + 80]!r}")
                 failed = True
             else:
                 print(f"OK: {output.relative_to(ROOT)}")
