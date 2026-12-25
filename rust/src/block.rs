@@ -3,6 +3,9 @@
 use crate::{Ledger, StateError, SignedTransaction};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::fs::{self, File, OpenOptions};
+use std::io::{Read, Write};
+use std::path::Path;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct BlockHeader {
@@ -47,22 +50,113 @@ pub struct ChainState {
     height: u64,
     tip_hash: String,
     last_timestamp: u64,
+    genesis_ledger: Ledger,
+    genesis_hash: String,
+    genesis_timestamp: u64,
+    blocks: Vec<Block>,
 }
 
 impl ChainState {
     pub fn from_genesis(ledger: Ledger, genesis_hash: &str, genesis_timestamp: u64) -> Result<Self, BlockError> {
         if !is_hash(genesis_hash) { return Err(BlockError::InvalidGenesisHash); }
         Ok(Self {
-            ledger,
+            ledger: ledger.clone(),
             height: 0,
             tip_hash: genesis_hash.to_owned(),
             last_timestamp: genesis_timestamp,
+            genesis_ledger: ledger,
+            genesis_hash: genesis_hash.to_owned(),
+            genesis_timestamp,
+            blocks: Vec::new(),
         })
     }
 
     pub fn ledger(&self) -> &Ledger { &self.ledger }
     pub fn height(&self) -> u64 { self.height }
     pub fn tip_hash(&self) -> &str { &self.tip_hash }
+    pub fn blocks(&self) -> &[Block] { &self.blocks }
+
+    /// Save genesis data and the complete ordered block history.
+    /// Loading always replays every block instead of trusting a stored ledger.
+    pub fn save_to_path(&self, path: impl AsRef<Path>) -> Result<(), BlockStoreError> {
+        let payload = ChainArchivePayload {
+            format_version: CHAIN_ARCHIVE_VERSION,
+            chain_id: crate::signed_transaction::CHAIN_ID.to_owned(),
+            genesis_ledger: self.genesis_ledger.clone(),
+            genesis_hash: self.genesis_hash.clone(),
+            genesis_timestamp: self.genesis_timestamp,
+            blocks: self.blocks.clone(),
+            height: self.height,
+            tip_hash: self.tip_hash.clone(),
+            last_timestamp: self.last_timestamp,
+        };
+        let payload_bytes = serde_json::to_vec(&payload)
+            .map_err(|_| BlockStoreError::Serialization)?;
+        let checksum = sha256_hex(&payload_bytes);
+        let archive = ChainArchiveFile {
+            payload,
+            checksum,
+        };
+        let bytes = serde_json::to_vec_pretty(&archive)
+            .map_err(|_| BlockStoreError::Serialization)?;
+        let path = path.as_ref();
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() {
+                fs::create_dir_all(parent).map_err(|e| BlockStoreError::Io(e.to_string()))?;
+            }
+        }
+        let mut temp = path.as_os_str().to_os_string();
+        temp.push(format!(".tmp-{}", std::process::id()));
+        let temp_path = std::path::PathBuf::from(temp);
+        let result = (|| {
+            let mut file = OpenOptions::new().write(true).create(true).truncate(true).open(&temp_path)?;
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+            fs::rename(&temp_path, path)?;
+            Ok::<(), std::io::Error>(())
+        })();
+        if let Err(error) = result {
+            let _ = fs::remove_file(&temp_path);
+            return Err(BlockStoreError::Io(error.to_string()));
+        }
+        Ok(())
+    }
+
+    /// Load an archive, verify its checksum, then reconstruct state by replaying
+    /// every block from the archived genesis ledger.
+    pub fn load_from_path(path: impl AsRef<Path>) -> Result<Self, BlockStoreError> {
+        let mut file = File::open(path.as_ref()).map_err(|e| BlockStoreError::Io(e.to_string()))?;
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes).map_err(|e| BlockStoreError::Io(e.to_string()))?;
+        let archive: ChainArchiveFile = serde_json::from_slice(&bytes)
+            .map_err(|_| BlockStoreError::CorruptArchive)?;
+        if archive.payload.format_version != CHAIN_ARCHIVE_VERSION {
+            return Err(BlockStoreError::UnsupportedVersion);
+        }
+        if archive.payload.chain_id != crate::signed_transaction::CHAIN_ID {
+            return Err(BlockStoreError::WrongChain);
+        }
+        let payload_bytes = serde_json::to_vec(&archive.payload)
+            .map_err(|_| BlockStoreError::CorruptArchive)?;
+        if sha256_hex(&payload_bytes) != archive.checksum {
+            return Err(BlockStoreError::CorruptArchive);
+        }
+        let mut chain = ChainState::from_genesis(
+            archive.payload.genesis_ledger,
+            &archive.payload.genesis_hash,
+            archive.payload.genesis_timestamp,
+        ).map_err(BlockStoreError::InvalidBlock)?;
+        for block in &archive.payload.blocks {
+            chain.apply_block(block).map_err(BlockStoreError::InvalidBlock)?;
+        }
+        if chain.height != archive.payload.height
+            || chain.tip_hash != archive.payload.tip_hash
+            || chain.last_timestamp != archive.payload.last_timestamp
+        {
+            return Err(BlockStoreError::ReplayMismatch);
+        }
+        Ok(chain)
+    }
 
     pub fn apply_block(&mut self, block: &Block) -> Result<String, BlockError> {
         if block.header.height != self.height.checked_add(1).ok_or(BlockError::WrongHeight)? {
@@ -83,8 +177,46 @@ impl ChainState {
         self.height = block.header.height;
         self.tip_hash = hash.clone();
         self.last_timestamp = block.header.timestamp;
+        self.blocks.push(block.clone());
         Ok(hash)
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BlockStoreError {
+    Io(String),
+    Serialization,
+    CorruptArchive,
+    UnsupportedVersion,
+    WrongChain,
+    InvalidBlock(BlockError),
+    ReplayMismatch,
+}
+
+const CHAIN_ARCHIVE_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct ChainArchivePayload {
+    format_version: u32,
+    chain_id: String,
+    genesis_ledger: Ledger,
+    genesis_hash: String,
+    genesis_timestamp: u64,
+    blocks: Vec<Block>,
+    height: u64,
+    tip_hash: String,
+    last_timestamp: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct ChainArchiveFile {
+    payload: ChainArchivePayload,
+    checksum: String,
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 pub fn block_hash(block: &Block) -> Result<String, BlockError> {
@@ -151,6 +283,40 @@ mod tests {
         let b = block(tx, chain.tip_hash().into(), 1, 101);
         assert!(chain.apply_block(&b).is_err());
         assert_eq!(chain, before);
+    }
+
+    #[test]
+    fn archive_roundtrip_replays_complete_block_history() {
+        let (mut chain, tx, sender) = setup();
+        let first = block(tx, chain.tip_hash().into(), 1, 101);
+        chain.apply_block(&first).unwrap();
+        let expected = chain.clone();
+        let path = std::env::temp_dir().join(format!(
+            "ahmcoin-chain-archive-{}-{}.json",
+            std::process::id(),
+            expected.height()
+        ));
+        let _ = std::fs::remove_file(&path);
+        chain.save_to_path(&path).unwrap();
+        let restored = ChainState::load_from_path(&path).unwrap();
+        assert_eq!(restored, expected);
+        assert_eq!(restored.blocks().len(), 1);
+        assert_eq!(restored.ledger().account(&sender), expected.ledger().account(&sender));
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn archive_rejects_tampering() {
+        let (mut chain, tx, _) = setup();
+        chain.apply_block(&block(tx, chain.tip_hash().into(), 1, 101)).unwrap();
+        let path = std::env::temp_dir().join(format!("ahmcoin-chain-tamper-{}.json", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        chain.save_to_path(&path).unwrap();
+        let mut value: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        value["payload"]["blocks"][0]["header"]["timestamp"] = serde_json::json!(999);
+        std::fs::write(&path, serde_json::to_vec(&value).unwrap()).unwrap();
+        assert_eq!(ChainState::load_from_path(&path), Err(BlockStoreError::CorruptArchive));
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]
