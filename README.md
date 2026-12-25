@@ -20,7 +20,9 @@
 - Rust ledger snapshot persistence with version and SHA-256 integrity check (not authenticated storage).
 - Rust local CLI for empty-ledger initialization, status, snapshot verification, and signed-transaction application to an already funded state.
 - Isolated account-state prototype with explicit genesis allocations, balance checks, sequential nonces, replay rejection, and deterministic fee accounting.
-- Unit tests and GitHub Actions workflow.
+- Standalone C11 byte/checked-arithmetic utilities with tests.
+- Standalone C++20 operational latency-summary utility with tests.
+- GitHub Actions checks for Rust, TypeScript, AHMDev, C11, and C++20.
 
 ## Quick start
 
