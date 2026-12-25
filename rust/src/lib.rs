@@ -24,6 +24,7 @@ pub enum StateError {
     DuplicateTransaction,
     SelfTransfer,
     InvalidSignedTransaction,
+    EmptyBatch,
     PersistenceError(String),
     CorruptSnapshot,
     UnsupportedSnapshotVersion,
@@ -196,6 +197,26 @@ impl Ledger {
             nonce: tx.payload.nonce,
         };
         self.apply_transfer(&transfer, producer_address)
+    }
+
+    /// Apply a non-empty ordered batch atomically. If any transaction fails,
+    /// the original ledger remains unchanged. This is a state-execution primitive,
+    /// not yet a complete block or consensus implementation.
+    pub fn apply_signed_batch(
+        &mut self,
+        transactions: &[SignedTransaction],
+        producer_address: &str,
+    ) -> Result<Vec<FeeSplit>, StateError> {
+        if transactions.is_empty() {
+            return Err(StateError::EmptyBatch);
+        }
+        let mut staged = self.clone();
+        let mut fee_splits = Vec::with_capacity(transactions.len());
+        for transaction in transactions {
+            fee_splits.push(staged.apply_signed_transaction(transaction, producer_address)?);
+        }
+        *self = staged;
+        Ok(fee_splits)
     }
 
     pub fn apply_transfer(&mut self, tx: &Transfer, producer_address: &str) -> Result<FeeSplit, StateError> {
@@ -372,6 +393,35 @@ mod tests {
         assert_eq!(restored, ledger);
         assert_eq!(restored.apply_transfer(&tx, &miner), Err(StateError::DuplicateTransaction));
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn signed_batch_is_atomic_when_a_later_transaction_is_invalid() {
+        let json = include_str!("../../tests/vectors/signed_transaction_v1.json");
+        let valid: SignedTransaction = serde_json::from_str(json).unwrap();
+        let sender = valid.payload.sender.clone();
+        let mut invalid = valid.clone();
+        invalid.payload.amount += 1;
+
+        let mut ledger = Ledger::new(70).unwrap();
+        ledger.allocate_genesis(&sender, 1_000).unwrap();
+        let before = ledger.clone();
+        assert_eq!(
+            ledger.apply_signed_batch(&[valid, invalid], &addr("producer")),
+            Err(StateError::InvalidSignedTransaction)
+        );
+        assert_eq!(ledger, before);
+    }
+
+    #[test]
+    fn empty_signed_batch_is_rejected_without_mutation() {
+        let mut ledger = Ledger::new(70).unwrap();
+        let before = ledger.clone();
+        assert_eq!(
+            ledger.apply_signed_batch(&[], &addr("producer")),
+            Err(StateError::EmptyBatch)
+        );
+        assert_eq!(ledger, before);
     }
 
     #[test]
