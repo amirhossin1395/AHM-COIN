@@ -34,7 +34,7 @@ pub struct SignedTransaction {
 }
 
 fn hex_decode(input: &str) -> Result<Vec<u8>, TransactionError> {
-    if input.len() % 2 != 0 { return Err(TransactionError::InvalidFormat); }
+    if input.len() % 2 != 0 || !input.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) { return Err(TransactionError::InvalidFormat); }
     (0..input.len()).step_by(2).map(|i| {
         u8::from_str_radix(&input[i..i + 2], 16).map_err(|_| TransactionError::InvalidFormat)
     }).collect()
@@ -105,6 +105,13 @@ pub(crate) fn canonical_txid_body(tx: &SignedTransaction) -> Result<Vec<u8>, Tra
 pub fn verify_signed_transaction(tx: &SignedTransaction) -> Result<(), TransactionError> {
     if tx.payload.chain_id != CHAIN_ID { return Err(TransactionError::WrongChain); }
     if tx.payload.amount == 0 { return Err(TransactionError::InvalidFormat); }
+    if !tx.payload.recipient.starts_with("ahm1")
+        || tx.payload.recipient.len() <= 4
+        || tx.payload.recipient.len() > 128
+        || !tx.payload.recipient.is_ascii()
+    {
+        return Err(TransactionError::InvalidAddress);
+    }
     let public_key_bytes = hex_decode(&tx.public_key)?;
     let public_key_array: [u8; 32] = public_key_bytes.try_into()
         .map_err(|_| TransactionError::InvalidFormat)?;
@@ -234,5 +241,22 @@ mod tests {
         let mut tx = make_signed();
         tx.txid = "00".repeat(32);
         assert_eq!(verify_signed_transaction(&tx), Err(TransactionError::InvalidTxId));
+    }
+
+    #[test]
+    fn rejects_noncanonical_uppercase_hex_fields() {
+        let mut tx = make_signed();
+        tx.public_key = tx.public_key.to_uppercase();
+        assert_eq!(verify_signed_transaction(&tx), Err(TransactionError::InvalidFormat));
+        let mut tx = make_signed();
+        tx.signature = tx.signature.to_uppercase();
+        assert_eq!(verify_signed_transaction(&tx), Err(TransactionError::InvalidFormat));
+    }
+
+    #[test]
+    fn rejects_non_ascii_recipient_address() {
+        let mut tx = make_signed();
+        tx.payload.recipient = "ahm1é".into();
+        assert_eq!(verify_signed_transaction(&tx), Err(TransactionError::InvalidAddress));
     }
 }
