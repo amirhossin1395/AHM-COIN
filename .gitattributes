@@ -3,6 +3,10 @@
 *.rs linguist-language=Rust
 *.ts linguist-language=TypeScript
 *.tsx linguist-language=TypeScript
+*.c linguist-language=C
+*.h linguist-language=C
+*.cpp linguist-language=C++
+*.hpp linguist-language=C++
 
 # Documentation, generated output, and lockfiles must not distort source-language statistics.
 *.md linguist-documentation
