@@ -1,0 +1,26 @@
+# Rust Block-History Archive and Replay
+
+**Status:** implemented as a local experimental persistence feature; CI verification pending.  
+**Copyright:** C-2026
+
+## What is stored
+
+A versioned archive stores the chain ID, explicit genesis ledger, genesis hash and timestamp, ordered block history, final height, final tip hash, and final timestamp. A SHA-256 checksum detects accidental archive corruption.
+
+## Loading and validation
+
+Loading does not trust a serialized final ledger. It verifies the archive format version, chain ID, and checksum, creates a fresh state from the archived genesis ledger, and replays every block through the same Rust block executor. It then compares the replayed height, tip hash, and timestamp with the archive metadata. Invalid blocks or mismatched metadata cause rejection.
+
+## API
+
+- `ChainState::save_to_path(path)`
+- `ChainState::load_from_path(path)`
+- `ChainState::blocks()`
+
+## Security and operational limitations
+
+The checksum is not an authentication mechanism. An attacker who can rewrite the archive can also recompute its checksum; trust in the genesis configuration must come from an independently trusted source. The archive is a single-process development format and does not provide database transactions, multi-writer locking, backups, replication, pruning, or protection against disk failure. The archive does not add consensus, fork choice, peer synchronization, or proof-of-work validation.
+
+## Tests
+
+Rust tests cover a complete save/load/replay round trip and rejection of an archive whose block data is changed without updating its checksum. Further work is required for crash injection, large-history performance, format migration, and adversarial storage testing.
