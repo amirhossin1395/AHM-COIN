@@ -76,7 +76,7 @@ Start the local read-only JSON-RPC API in another terminal:
 ./rust/target/release/ahmcoin-node rpc --data ./ahmcoin-chain.json --listen 127.0.0.1:30334
 ```
 
-The API supports `ahm_chainStatus`, `ahm_blockByHeight`, `ahm_account`, and `ahm_mempoolStatus`. It is loopback-only, unauthenticated, and read-only; see [the JSON-RPC guide](documentation/json-rpc.md).
+The API supports `ahm_chainStatus`, `ahm_blockByHeight`, bounded `ahm_blockRange` (up to 128 blocks per request), `ahm_account`, and `ahm_mempoolStatus`. It is loopback-only, unauthenticated, and read-only; see [the JSON-RPC guide](documentation/json-rpc.md).
 
 On Windows, run `rust\target\release\ahmcoin-node.exe` with the same arguments. The daemon uses bounded concurrent workers but remains unauthenticated and experimental; keep it on localhost. See [the node runtime guide](documentation/node-runtime.md).
 
