@@ -13,6 +13,7 @@ pub mod mempool;
 pub mod mempool_store;
 pub mod p2p;
 pub mod runtime;
+pub mod rpc;
 pub mod signed_transaction;
 pub use signed_transaction::{verify_signed_transaction, SignedTransaction, TransactionError};
 pub use block::{block_hash, canonical_block_bytes, Block, BlockError, BlockHeader, BlockStoreError, ChainState};
