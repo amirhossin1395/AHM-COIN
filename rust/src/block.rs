@@ -21,7 +21,7 @@ pub struct Block {
     pub transactions: Vec<SignedTransaction>,
 }
 
-const BLOCK_HASH_DOMAIN_V1: &[u8] = b"AHMCOIN_BLOCK_V1\\0";
+const BLOCK_HASH_DOMAIN_V1: &[u8] = b"AHMCOIN_BLOCK_V1\0";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BlockError {
