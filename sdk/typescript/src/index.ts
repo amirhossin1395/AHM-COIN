@@ -10,7 +10,7 @@ export interface JsonRpcRequest<TParams extends JsonValue = JsonValue> {
   params: TParams;
 }
 
-export interface JsonRpcSuccess<TResult extends JsonValue = JsonValue> {
+export interface JsonRpcSuccess<TResult = JsonValue> {
   jsonrpc: "2.0";
   id: string | number;
   result: TResult;
@@ -22,7 +22,7 @@ export interface JsonRpcFailure {
   error: { code: number; message: string; data?: JsonValue };
 }
 
-export type JsonRpcResponse<TResult extends JsonValue = JsonValue> =
+export type JsonRpcResponse<TResult = JsonValue> =
   | JsonRpcSuccess<TResult>
   | JsonRpcFailure;
 
@@ -61,7 +61,7 @@ export class AhmcoinClient {
     }
   }
 
-  private async call<TResult extends JsonValue>(
+  private async call<TResult>(
     method: string,
     params: JsonValue = {},
   ): Promise<TResult> {
