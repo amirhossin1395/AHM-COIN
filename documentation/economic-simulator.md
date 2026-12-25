@@ -40,7 +40,7 @@ python -m unittest discover -s tests -v
 
 Each input is an index level with 100 as its baseline. The derived reference is `14,000 × I / 100` toman.
 
-**Important:** the 5% USD and 5% gold values are weights in an analytical index, not volatility caps, guaranteed backing, or a redemption promise. The index cannot force an exchange price to track it. If independently audited reserve data is unavailable, pass `--reserves-index missing`; the full index and reference price will then be unavailable rather than silently redistributing that weight.
+**Important:** the 5% USD and 5% gold values are weights in an analytical index, not volatility caps, guaranteed backing, or a redemption promise. The index cannot force an exchange price to track it. The default is `--reserves-index missing` because no independently audited reserves have been established. The full index and reference price therefore remain unavailable by default. Only explicitly supplied, independently verified reserve data can make the full index available; the reserve weight is never silently redistributed.
 
 ## Model limitations and next work
 
