@@ -18,7 +18,7 @@ struct RpcRequest {
     #[serde(default)]
     params: Value,
     #[serde(default)]
-    id: Value,
+    id: Option<Value>,
 }
 
 #[derive(Debug, Serialize)]
@@ -57,15 +57,25 @@ pub fn handle_request(runtime: &NodeRuntime, body: &[u8]) -> Vec<u8> {
         Err(_) => return serde_json::to_vec(&failure(Value::Null, -32700, "Parse error")).unwrap(),
     };
     if request.jsonrpc != "2.0" {
-        return serde_json::to_vec(&failure(request.id, -32600, "Invalid Request")).unwrap();
+        return serde_json::to_vec(&failure(request.id.unwrap_or(Value::Null), -32600, "Invalid Request")).unwrap();
+    }
+    let id = request.id.clone().unwrap_or(Value::Null);
+    if let Some(value) = request.id.as_ref() {
+        let valid_id = value.is_null()
+            || value.as_str().is_some()
+            || value.as_i64().is_some()
+            || value.as_u64().is_some();
+        if !valid_id {
+            return serde_json::to_vec(&failure(Value::Null, -32600, "Invalid Request")).unwrap();
+        }
     }
 
     let response = match request.method.as_str() {
         "ahm_chainStatus" => {
             if !request.params.is_null() && request.params != json!({}) {
-                failure(request.id, -32602, "Invalid params")
+                failure(id.clone(), -32602, "Invalid params")
             } else {
-                success(request.id, json!({
+                success(id.clone(), json!({
                     "chain_id": crate::signed_transaction::CHAIN_ID,
                     "height": runtime.chain().height(),
                     "tip_hash": runtime.chain().tip_hash(),
@@ -79,12 +89,12 @@ pub fn handle_request(runtime: &NodeRuntime, body: &[u8]) -> Vec<u8> {
         "ahm_blockByHeight" => {
             let height = request.params.get("height").and_then(Value::as_u64);
             match height {
-                Some(0) => failure(request.id, -32004, "Genesis block body is not stored"),
+                Some(0) => failure(id.clone(), -32004, "Genesis block body is not stored"),
                 Some(height) => match runtime.chain().blocks().iter().find(|block| block.header.height == height) {
-                    Some(block) => success(request.id, serde_json::to_value(block).unwrap()),
-                    None => failure(request.id, -32004, "Block not found"),
+                    Some(block) => success(id.clone(), serde_json::to_value(block).unwrap()),
+                    None => failure(id.clone(), -32004, "Block not found"),
                 },
-                None => failure(request.id, -32602, "Expected params.height as an unsigned integer"),
+                None => failure(id.clone(), -32602, "Expected params.height as an unsigned integer"),
             }
         }
         "ahm_blockRange" => {
@@ -104,13 +114,13 @@ pub fn handle_request(runtime: &NodeRuntime, body: &[u8]) -> Vec<u8> {
                     } else {
                         None
                     };
-                    success(request.id, json!({
+                    success(id.clone(), json!({
                         "blocks": blocks,
                         "has_more": has_more,
                         "next_from_height": next_from_height
                     }))
                 }
-                _ => failure(request.id, -32602, "Expected from_height >= 1 and limit (1..=128)"),
+                _ => failure(id.clone(), -32602, "Expected from_height >= 1 and limit (1..=128)"),
             }
         }
         "ahm_account" => {
@@ -118,27 +128,31 @@ pub fn handle_request(runtime: &NodeRuntime, body: &[u8]) -> Vec<u8> {
             match address {
                 Some(address) if address.starts_with("ahm1") && address.is_ascii() && address.len() <= 128 => {
                     let account = runtime.chain().ledger().account(address);
-                    success(request.id, json!({
+                    success(id.clone(), json!({
                         "address": address,
                         "balance": account.balance.to_string(),
                         "nonce": account.nonce
                     }))
                 }
-                _ => failure(request.id, -32602, "Expected a valid params.address"),
+                _ => failure(id.clone(), -32602, "Expected a valid params.address"),
             }
         }
         "ahm_mempoolStatus" => {
             if !request.params.is_null() && request.params != json!({}) {
-                failure(request.id, -32602, "Invalid params")
+                failure(id.clone(), -32602, "Invalid params")
             } else {
-                success(request.id, json!({
+                success(id.clone(), json!({
                     "size": runtime.mempool().len(),
                     "transaction_ids": runtime.mempool().transactions().iter().map(|tx| tx.txid.clone()).collect::<Vec<_>>()
                 }))
             }
         }
-        _ => failure(request.id, -32601, "Method not found"),
+        _ => failure(id.clone(), -32601, "Method not found"),
     };
+    // JSON-RPC notifications omit the id and must not receive a response.
+    if request.id.is_none() {
+        return Vec::new();
+    }
     serde_json::to_vec(&response).unwrap_or_else(|_| {
         serde_json::to_vec(&failure(Value::Null, -32603, "Internal error")).unwrap()
     })
@@ -388,6 +402,33 @@ mod tests {
         assert_eq!(result["result"]["height"], 0);
         assert_eq!(result["result"]["mempool_size"], 0);
         assert_eq!(node.chain().height(), 0);
+    }
+
+    #[test]
+    fn notification_is_processed_without_a_response() {
+        let node = runtime();
+        let response = handle_request(
+            &node,
+            br#"{"jsonrpc":"2.0","method":"ahm_chainStatus","params":{}}"#,
+        );
+        assert!(response.is_empty());
+    }
+
+    #[test]
+    fn invalid_array_object_boolean_and_fractional_ids_are_rejected() {
+        for id in ["[]", "{}", "true", "1.5"] {
+            let body = format!(r#"{{"jsonrpc":"2.0","method":"ahm_chainStatus","id":{id}}}"#);
+            let result = parsed(&runtime(), &body);
+            assert_eq!(result["error"]["code"], -32600, "id={id}");
+        }
+    }
+
+    #[test]
+    fn string_and_integer_ids_are_preserved() {
+        let string_id = parsed(&runtime(), r#"{"jsonrpc":"2.0","method":"ahm_chainStatus","id":"request-7"}"#);
+        assert_eq!(string_id["id"], "request-7");
+        let integer_id = parsed(&runtime(), r#"{"jsonrpc":"2.0","method":"ahm_chainStatus","id":7}"#);
+        assert_eq!(integer_id["id"], 7);
     }
 
     #[test]
