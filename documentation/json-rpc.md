@@ -38,6 +38,28 @@ Request up to 128 stored blocks beginning at a height. The response includes `ha
 
 The server rejects a zero limit or any limit above 128.
 
+### Block hash by height
+
+Example: `{"jsonrpc":"2.0","method":"ahm_blockHashByHeight","params":{"height":1},"id":6}`
+
+Height zero returns the configured genesis hash. Other heights return the deterministic hash of the stored block.
+
+### Block by hash
+
+Example: `{"jsonrpc":"2.0","method":"ahm_blockByHash","params":{"hash":"<64 lowercase hex characters>"},"id":7}`
+
+### Transaction by ID
+
+Example: `{"jsonrpc":"2.0","method":"ahm_transactionById","params":{"txid":"<transaction-id>"},"id":8}`
+
+The result reports `pending` for a mempool transaction or `included` with its containing block height and hash for a transaction found in the local canonical archive.
+
+### Paginated mempool transactions
+
+Example: `{"jsonrpc":"2.0","method":"ahm_mempoolTransactions","params":{"limit":50,"offset":0},"id":9}`
+
+The limit is required and must be 1..=100. Offset defaults to zero. The response includes the total count and `next_offset` when another page exists.
+
 ### Account
 
 ```json
