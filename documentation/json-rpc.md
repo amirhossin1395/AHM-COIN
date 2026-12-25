@@ -56,7 +56,9 @@ Amounts are returned as decimal strings to avoid JSON number precision loss for 
 
 - Read-only methods only; no remote transaction submission or wallet signing.
 - Loopback addresses only; no authentication or TLS is provided.
-- Request headers are limited to 16 KiB and JSON bodies to 1 MiB.
+- The HTTP parser accepts only `POST / HTTP/1.1`, requires a `Host` matching the loopback listener and `Content-Type: application/json`, and rejects browser `Origin` requests.
+- Header lines are read with a strict bound before allocation; total headers are limited to 16 KiB and JSON bodies to 1 MiB.
+- Malformed HTTP requests receive a 400 response; successful responses include `Cache-Control: no-store`.
 - Each connection handles one request and closes.
 - Do not tunnel or proxy this development endpoint onto a public interface.
 - This API is not yet a stable compatibility contract.
