@@ -62,7 +62,7 @@ def render(totals: dict[str, int], language: str) -> str:
             "Rust": "دفترکل آزمایشی، قالب canonical بلاک، بازپخش تاریخچه، Mempool، انتقال TCP و زمان اجرای یکپارچه؛ تست‌شده در CI",
             "Python": "شبیه‌ساز، ابزارها، کیف پول و تست‌ها",
             "TypeScript": "SDK اولیه؛ دارای بررسی نوع و build در CI",
-            "Go": "هنوز فایل منبعی در مخزن ندارد؛ فناوری هدف/آینده",
+            "Go": "بازرس فقط‌خواندنی آرشیو؛ تست checksum و فراداده در CI",
         }
         for name in ORDER:
             size = totals[name]
@@ -96,7 +96,7 @@ def render(totals: dict[str, int], language: str) -> str:
             "Rust": "Experimental ledger, canonical block encoding, history replay, mempool, TCP peer transport and in-process runtime; tested in CI",
             "Python": "Simulator, tools, wallet, and tests",
             "TypeScript": "Initial SDK; type-check and build in CI",
-            "Go": "No source files in the repository yet; planned technology",
+            "Go": "Read-only archive inspector; checksum and metadata tests in CI",
         }
         for name in ORDER:
             size = totals[name]
