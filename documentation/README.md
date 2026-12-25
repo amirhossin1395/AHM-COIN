@@ -41,10 +41,11 @@ AHMCOIN is a blockchain research and prototyping project. Documentation distingu
 | زمان اجرای یکپارچه نود Rust | [فارسی](fa/node-runtime.md) | [English](node-runtime.md) |
 | ذخیره‌سازی وضعیت دفترکل Rust | [فارسی](fa/ledger-persistence.md) | [English](ledger-persistence.md) |
 | رابط خط فرمان دفترکل محلی Rust | [فارسی](fa/rust-local-ledger-cli.md) | [English](rust-local-ledger-cli.md) |
+| بازرس آرشیو Go | [فارسی](fa/go-archive-inspector.md) | [English](go-archive-inspector.md) |
 | آمار زبان‌های منبع و فناوری | [فارسی](fa/technology-statistics.md) | [English](technology-statistics.md) |
 
 ## وضعیت صداقت فنی / Technical truthfulness
 
-وجود یک سند به معنی پیاده‌سازی قابلیت نیست. اجرای دفترکل و بلاک در Rust محلی است؛ ممپول و انتقال TCP نیز نمونه‌های آزمایشی جداگانه‌اند و هنوز در یک نود کامل و پیوسته ادغام نشده‌اند. هیچ شبکه اصلی، ذخیره واقعی، اوراکل قیمت زنده یا تأییدیه امنیتی/شرعی از این اسناد نتیجه نمی‌شود.
+وجود یک سند به معنی پیاده‌سازی قابلیت نیست. اجرای دفترکل و بلاک در Rust محلی است؛ ممپول و انتقال TCP به‌وسیله NodeRuntime درون‌پردازه‌ای به هم متصل شده‌اند، اما هنوز سرویس نود دائماً فعال نیست. ابزار Go فقط آرشیو را بررسی می‌کند و مرجع اعتبارسنجی زنجیره نیست. هیچ شبکه اصلی، ذخیره واقعی، اوراکل قیمت زنده یا تأییدیه امنیتی/شرعی از این اسناد نتیجه نمی‌شود.
 
 A document does not prove a feature is implemented. Rust now has an in-process runtime joining local block execution, the mempool, and decoded P2P messages, but it is not a continuously running network node. The TCP handshake does not authenticate peer identities, and there is no production consensus, mainnet, real reserves, live price oracle, or security/Sharia certification.
