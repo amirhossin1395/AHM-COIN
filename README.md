@@ -3,6 +3,10 @@
 **AHMCOIN** is an experimental open-source blockchain research project.  
 **Copyright:** C-2026
 
+**Languages:** [English](README.md) | [فارسی](README.fa.md)  
+**Repository:** https://github.com/amirhossin1395/AHM-COIN  
+**Documentation:** [Bilingual documentation index](documentation/README.md)
+
 > This repository contains prototypes and research documents. It is not a launched cryptocurrency, is not suitable for real funds, and has not undergone independent security, legal, or Sharia audits.
 
 ## Current implementation
