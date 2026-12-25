@@ -5,7 +5,7 @@
 
 ## What is stored
 
-Archive format version 2 stores the chain ID, explicit genesis ledger, genesis hash and timestamp, ordered block history, final height, final tip hash, and final timestamp. A SHA-256 checksum detects accidental archive corruption. Version 2 accompanies the switch to the canonical `AHMCOIN_BLOCK_V1` block-hash encoding.
+Archive format version 2 stores the chain ID, explicit genesis ledger, genesis hash and timestamp, ordered block history, final height, final tip hash, and final timestamp. A SHA-256 checksum detects accidental archive corruption. The archive is written through a uniquely created sibling staging file, synced, atomically renamed, and followed by a parent-directory sync on Unix; this prevents same-process writers from sharing or truncating the same staging file. Version 2 accompanies the switch to the canonical `AHMCOIN_BLOCK_V1` block-hash encoding.
 
 ## Loading and validation
 
