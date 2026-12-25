@@ -1,6 +1,6 @@
 # Integrated Rust Node Runtime
 
-**Status:** Experimental in-process runtime with a sequential TCP serve loop.  
+**Status:** Experimental in-process runtime with bounded concurrent TCP peer workers.  
 **Copyright:** C-2026
 
 ## What is implemented
