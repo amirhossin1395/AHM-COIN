@@ -7,7 +7,6 @@ use std::env;
 use std::fs;
 use std::collections::HashSet;
 use std::net::{SocketAddr, TcpListener};
-use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -163,7 +162,11 @@ fn serve(
                         .map_err(|_| "peer manager lock poisoned".to_string())?
                         .register(&peer.remote, address)
                         .map_err(|error| format!("peer {peer_id} rejected: {error:?}"))?;
-                    serve_peer(peer, worker_runtime, worker_archive)
+                    let outcome = serve_peer(peer, worker_runtime, worker_archive);
+                    if let Ok(mut peers) = worker_manager.lock() {
+                        peers.unregister(&peer_id);
+                    }
+                    outcome
                 })();
                 if let Err(error) = result {
                     eprintln!("Connection from {address} closed: {error}");
