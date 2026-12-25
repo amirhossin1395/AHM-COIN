@@ -66,7 +66,7 @@ python scripts/language_stats.py --check
 
 ## Important limitations
 
-The current Python chain is local and single-node. The Rust account-state module and CLI are separate from that chain: ledger state is not yet committed/replayed from blocks and is not integrated into block validation. The Rust CLI does not create genesis funds; its apply command requires an already funded ledger snapshot. There is no peer discovery or synchronization, production consensus, block-level atomic transaction execution, mempool, production mining, smart contracts, production wallet, or block explorer. Snapshot checksums detect accidental corruption but do not protect against a malicious file rewrite. Do not use this software to hold or transfer real value.
+The Python demonstration chain remains local and single-node. The Rust ChainState does execute signed transactions atomically within a local block and can archive/replay its block history; this is separate from the Python demo chain and the current CLI does not yet expose full ChainState operation. The Rust CLI does not create genesis funds; its ledger apply command requires an already funded ledger snapshot. An in-memory mempool and a minimal TCP transport prototype exist, but they are not yet integrated into a continuously running node. There is no peer discovery, authenticated peer identity, encrypted transport, transaction gossip, block synchronization, fork choice, production consensus, production mining, smart contracts, production wallet, or block explorer. Block and ledger archive checksums detect accidental corruption but do not authenticate data against malicious replacement. Do not use this software to hold or transfer real value.
 
 ## Supply policy
 
