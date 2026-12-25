@@ -71,6 +71,7 @@ impl ChainState {
     pub fn ledger(&self) -> &Ledger { &self.ledger }
     pub fn height(&self) -> u64 { self.height }
     pub fn tip_hash(&self) -> &str { &self.tip_hash }
+    pub fn genesis_hash(&self) -> &str { &self.genesis_hash }
     pub fn blocks(&self) -> &[Block] { &self.blocks }
 
     /// Save genesis data and the complete ordered block history.
