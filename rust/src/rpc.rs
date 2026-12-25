@@ -142,7 +142,7 @@ pub fn handle_request(runtime: &NodeRuntime, body: &[u8]) -> Vec<u8> {
             match height {
                 Some(0) => success(id.clone(), json!({
                     "height": 0,
-                    "hash": runtime.chain().tip_hash()
+                    "hash": runtime.chain().genesis_hash()
                 })),
                 Some(height) => match runtime.chain().blocks().iter().find(|block| block.header.height == height) {
                     Some(block) => match crate::block::block_hash(block) {
@@ -172,7 +172,7 @@ pub fn handle_request(runtime: &NodeRuntime, body: &[u8]) -> Vec<u8> {
         "ahm_transactionById" => {
             let txid = request.params.get("txid").and_then(Value::as_str);
             match txid {
-                Some(txid) if !txid.is_empty() && txid.len() <= 128 && txid.is_ascii() => {
+                Some(txid) if txid.len() == 64 && txid.bytes().all(|b| b.is_ascii_hexdigit()) => {
                     if let Some(tx) = runtime.mempool().transactions().into_iter().find(|tx| tx.txid == txid) {
                         success(id.clone(), json!({
                             "transaction": tx,
