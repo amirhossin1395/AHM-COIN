@@ -93,7 +93,7 @@ def render(totals: dict[str, int], language: str) -> str:
             "AHMDev": "Developer scripts; validated in CI",
             "C": "Native C11 utilities; tested in CI",
             "C++": "Native C++20 utilities; tested in CI",
-            "Rust": "Experimental ledger, block execution, history replay, mempool and TCP peer transport; tested in CI",
+            "Rust": "Experimental ledger, block execution, history replay, mempool, TCP peer transport and in-process runtime; tested in CI",
             "Python": "Simulator, tools, wallet, and tests",
             "TypeScript": "Initial SDK; type-check and build in CI",
             "Go": "No source files in the repository yet; planned technology",
