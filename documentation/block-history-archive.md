@@ -23,4 +23,4 @@ The checksum is not an authentication mechanism. An attacker who can rewrite the
 
 ## Tests
 
-Rust tests cover a complete save/load/replay round trip and rejection of an archive whose block data is changed without updating its checksum. Further work is required for crash injection, large-history performance, format migration, and adversarial storage testing.
+Rust tests cover a complete save/load/replay round trip and rejection of an archive whose block data is changed without updating its checksum. Archives written with the earlier experimental format version 1 are rejected; no automatic migration tool is provided. Further work is required for crash injection, large-history performance, explicit migration tooling, and adversarial storage testing.
