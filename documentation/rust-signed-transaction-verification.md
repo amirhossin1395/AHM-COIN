@@ -32,6 +32,7 @@ This format is intended to match `wallet/crypto.py` and `wallet/transactions.py`
 - The in-memory ledger is not persistent and has no authenticated genesis configuration.
 - No independent cryptographic audit has been performed.
 - The current address format is provisional and has no checksum or network-version byte.
+- The current chain ID remains a local-testnet constant; mainnet identity and address-version migration are not specified.
 - Cross-language CI must pass before this implementation is considered verified.
 
 Do not use this prototype to store meaningful funds or handle production private keys.
