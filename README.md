@@ -15,7 +15,7 @@
 - Offline economic simulator with an uncapped lifetime-supply assumption and explicit issuance parameters.
 - Local single-process test-chain prototype with SHA-256 block hashing and demonstration proof-of-work.
 - Encrypted Ed25519 wallet keystore prototype using scrypt and AES-256-GCM.
-- Signed transaction envelope and signature verification primitives.
+- Python signed-transaction envelope with Rust Ed25519 verification and in-memory ledger execution (experimental; latest CI pending).
 - Isolated in-memory account-state prototype with explicit genesis allocations, balance checks, sequential nonces, replay rejection, and deterministic 70/30 fee accounting.
 - Unit tests and GitHub Actions workflow.
 
