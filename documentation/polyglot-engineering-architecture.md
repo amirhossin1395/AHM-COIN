@@ -49,7 +49,7 @@ Rust is the only authority for accepted transactions, balances, block validity, 
 
 The AHMDev repository currently describes a bilingual Persian/English language with `.ahmdev` source files. Its 3.0 line documents project tooling, formatting, type checking, debugging, bytecode, and a VM. AHMCOIN must pin a reviewed AHMDev release or commit before relying on it.
 
-Initial integration should invoke the AHMDev CLI as a developer tool in CI or local workflows. It must not be embedded in the node's consensus path. AHMDev scripts must not receive private wallet keys, seed phrases, signing capabilities, or unrestricted production credentials.
+The first integration is now present as bilingual developer-side economic consistency scripts under `scripts/ahmdev/`, invoked by a dedicated CI job using the pinned AHMDev 3.0 commit `1cedfcca87e83c48a77ca80328fa202889ae5cba`. This is a tooling smoke check, not a consensus implementation. AHMDev must not be embedded in the node's consensus path. AHMDev scripts must not receive private wallet keys, seed phrases, signing capabilities, or unrestricted production credentials.
 
 Before adding AHMDev scripts to the repository, verify the exact syntax and CLI behavior against the pinned 3.0 source and add executable tests. A documentation claim alone is not an integration test.
 
