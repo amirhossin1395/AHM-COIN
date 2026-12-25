@@ -69,7 +69,7 @@ In another terminal, test a local peer handshake and ping/pong:
 ./rust/target/release/ahmcoin-node ping --peer 127.0.0.1:30333 --node-id node-b
 ```
 
-On Windows, run `rust\target\release\ahmcoin-node.exe` with the same arguments. The daemon is sequential, unauthenticated, and experimental; keep it on localhost. See [the node runtime guide](documentation/node-runtime.md).
+On Windows, run `rust\target\release\ahmcoin-node.exe` with the same arguments. The daemon uses bounded concurrent workers but remains unauthenticated and experimental; keep it on localhost. See [the node runtime guide](documentation/node-runtime.md).
 
 Run tests:
 
