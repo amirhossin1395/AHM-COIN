@@ -9,7 +9,7 @@
 | AHMDev | 1,105 | 0.60% | Developer scripts; validated in CI |
 | C | 1,654 | 0.89% | Native C11 utilities; tested in CI |
 | C++ | 1,633 | 0.88% | Native C++20 utilities; tested in CI |
-| Rust | 110,593 | 62.50% | Experimental ledger, canonical block encoding, history replay, mempool, TCP peer transport, transaction accept/reject acknowledgements, bounded peer manager with allowlisting, concurrent TCP workers, persistent mempool snapshot and runtime restart integration; tested in CI |
+| Rust | 115,985 | 62.50% | Experimental ledger, canonical block encoding, history replay, mempool, TCP peer transport, transaction accept/reject acknowledgements, bounded peer manager with allowlisting, concurrent TCP workers, persistent mempool snapshot and runtime restart integration; tested in CI |
 | Python | 54,583 | 29.41% | Simulator, tools, wallet, and tests |
 | TypeScript | 2,692 | 1.45% | Initial SDK; type-check and build in CI |
 | Go | 7,929 | 4.27% | Read-only archive inspector; checksum and metadata tests in CI |
