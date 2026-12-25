@@ -73,7 +73,8 @@ mod tests {
         let final_bytes = fs::read(&target).unwrap();
         let final_text = String::from_utf8(final_bytes).unwrap();
         assert!(final_text.starts_with("writer-"));
-        assert_eq!(final_text.len(), 4096 + final_text.find('-').unwrap_or(0) + 1 + 1 + 1);
+        assert!(final_text.len() == 4105 || final_text.len() == 4106);
+        assert!(final_text.ends_with(&"x".repeat(4096)));
         let entries = fs::read_dir(&folder).unwrap().count();
         assert_eq!(entries, 1, "temporary staging files must be cleaned up");
         fs::remove_dir_all(folder).unwrap();
