@@ -4,7 +4,7 @@
 **Copyright:** C-2026
 
 **Implemented source technologies:** Rust, Python, TypeScript, AHMDev, C11, and C++20.  
-**Planned but not implemented yet:** Go.  
+**Implemented auxiliary tooling:** Go (read-only archive inspector; not consensus).  
 [English](README.md) | [فارسی](README.fa.md)  
 **Repository:** https://github.com/amirhossin1395/AHM-COIN  
 **Documentation:** [Bilingual documentation index](documentation/README.md)  
@@ -28,8 +28,9 @@
 - Isolated account-state prototype with explicit genesis allocations, balance checks, sequential nonces, replay rejection, and deterministic fee accounting.
 - Standalone C11 byte/checked-arithmetic utilities with tests.
 - Standalone C++20 operational latency-summary utility with tests.
+- Read-only Go archive inspector with bounded input, SHA-256 checksum verification, metadata reporting, and unit tests.
 - AHMDev 3.0 developer scripts in Persian and English, validated against a pinned compiler/toolchain in CI.
-- GitHub Actions checks for Rust, TypeScript, AHMDev, C11, C++20, and source-statistics consistency.
+- GitHub Actions checks for Rust, TypeScript, AHMDev, C11, C++20, Go, and source-statistics consistency.
 
 ## Quick start
 
@@ -77,7 +78,7 @@ The current economic draft specifies **no hard maximum lifetime supply**. This d
 
 ## Engineering architecture
 
-The intended responsibilities and integration boundaries for Rust, Python, TypeScript, Go, C11, C++20, and AHMDev are documented in the [polyglot engineering architecture](documentation/polyglot-engineering-architecture.md). Go remains a planned technology and is not counted as implemented source code yet. Only components explicitly listed under current implementation are present today.
+The intended responsibilities and integration boundaries for Rust, Python, TypeScript, Go, C11, C++20, and AHMDev are documented in the [polyglot engineering architecture](documentation/polyglot-engineering-architecture.md). Go is implemented only as a read-only archive-inspection utility; it is not a second consensus implementation. Only components explicitly listed under current implementation are present today.
 
 ## Roadmap
 
