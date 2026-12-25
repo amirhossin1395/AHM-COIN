@@ -87,6 +87,25 @@ pub fn handle_request(runtime: &NodeRuntime, body: &[u8]) -> Vec<u8> {
                 None => failure(request.id, -32602, "Expected params.height as an unsigned integer"),
             }
         }
+        "ahm_blockRange" => {
+            let from_height = request.params.get("from_height").and_then(Value::as_u64);
+            let limit = request.params.get("limit").and_then(Value::as_u64);
+            match (from_height, limit) {
+                (Some(from_height), Some(limit)) if limit > 0 && limit <= 128 => {
+                    let blocks = runtime.chain().blocks().iter()
+                        .filter(|block| block.header.height >= from_height)
+                        .take(limit as usize)
+                        .collect::<Vec<_>>();
+                    let next_from_height = blocks.last()
+                        .and_then(|block| block.header.height.checked_add(1));
+                    success(request.id, json!({
+                        "blocks": blocks,
+                        "next_from_height": next_from_height
+                    }))
+                }
+                _ => failure(request.id, -32602, "Expected from_height and limit (1..=128)"),
+            }
+        }
         "ahm_account" => {
             let address = request.params.get("address").and_then(Value::as_str);
             match address {
@@ -234,6 +253,17 @@ mod tests {
     fn malformed_json_returns_parse_error() {
         let result: Value = serde_json::from_slice(&handle_request(&runtime(), b"{")).unwrap();
         assert_eq!(result["error"]["code"], -32700);
+    }
+
+    #[test]
+    fn block_range_requires_bounded_positive_limit() {
+        let node = runtime();
+        let bad_zero = parsed(&node, r#"{"jsonrpc":"2.0","method":"ahm_blockRange","params":{"from_height":1,"limit":0},"id":4}"#);
+        assert_eq!(bad_zero["error"]["code"], -32602);
+        let bad_large = parsed(&node, r#"{"jsonrpc":"2.0","method":"ahm_blockRange","params":{"from_height":1,"limit":129},"id":5}"#);
+        assert_eq!(bad_large["error"]["code"], -32602);
+        let bad_missing = parsed(&node, r#"{"jsonrpc":"2.0","method":"ahm_blockRange","params":{"from_height":1},"id":6}"#);
+        assert_eq!(bad_missing["error"]["code"], -32602);
     }
 
     #[test]
