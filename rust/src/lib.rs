@@ -302,7 +302,7 @@ fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 fn validate_address(address: &str) -> Result<(), StateError> {
-    if address.starts_with("ahm1") && address.len() > 4 { Ok(()) }
+    if address.starts_with("ahm1") && address.len() > 4 && address.len() <= 128 && address.is_ascii() { Ok(()) }
     else { Err(StateError::InvalidAddress) }
 }
 
@@ -349,6 +349,31 @@ mod tests {
         assert_eq!(ledger.account(&alice), Account { balance: 890, nonce: 1 });
         assert_eq!(ledger.account(&bob), Account { balance: 107, nonce: 0 });
         assert_eq!(ledger.treasury_balance(), 3);
+    }
+
+    #[test]
+    fn rejects_non_ascii_and_oversized_addresses() {
+        let alice = addr("alice");
+        let mut ledger = Ledger::new(70).unwrap();
+        ledger.allocate_genesis(&alice, 100).unwrap();
+        let unicode = Transfer {
+            tx_id: "unicode-recipient".into(),
+            sender: alice.clone(),
+            recipient: "ahm1é".into(),
+            amount: 1,
+            fee: 0,
+            nonce: 0,
+        };
+        assert_eq!(ledger.apply_transfer(&unicode, &addr("miner")), Err(StateError::InvalidAddress));
+        let oversized = Transfer {
+            tx_id: "oversized-recipient".into(),
+            sender: alice,
+            recipient: format!("ahm1{}", "x".repeat(200)),
+            amount: 1,
+            fee: 0,
+            nonce: 0,
+        };
+        assert_eq!(ledger.apply_transfer(&oversized, &addr("miner")), Err(StateError::InvalidAddress));
     }
 
     #[test]
