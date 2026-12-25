@@ -6,15 +6,15 @@
 
 | Language | Source bytes | Share of counted source | Status |
 |---|---:|---:|---|
-| AHMDev | 1,105 | 1.11% | Developer scripts; validated in CI |
-| C | 1,654 | 1.67% | Native C11 utilities; tested in CI |
-| C++ | 1,633 | 1.64% | Native C++20 utilities; tested in CI |
-| Rust | 38,713 | 38.97% | Experimental ledger core and block execution; tested in CI |
-| Python | 53,542 | 53.90% | Simulator, tools, wallet, and tests |
-| TypeScript | 2,692 | 2.71% | Initial SDK; type-check and build in CI |
+| AHMDev | 1,105 | 1.04% | Developer scripts; validated in CI |
+| C | 1,654 | 1.56% | Native C11 utilities; tested in CI |
+| C++ | 1,633 | 1.54% | Native C++20 utilities; tested in CI |
+| Rust | 45,393 | 42.82% | Experimental ledger, block execution and history replay; tested in CI |
+| Python | 53,542 | 50.50% | Simulator, tools, wallet, and tests |
+| TypeScript | 2,692 | 2.54% | Initial SDK; type-check and build in CI |
 | Go | 0 | 0.00% | No source files in the repository yet; planned technology |
 
-**Total counted source files:** 99,339 bytes.
+**Total counted source files:** 106,019 bytes.
 
 These percentages measure file size, not quality, progress, speed, or importance. Real source and test files are counted. Files with the .ahmdev extension are counted separately and are never mislabelled as Python or another language.
 
