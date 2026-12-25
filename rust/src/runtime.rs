@@ -284,4 +284,56 @@ mod tests {
         );
         assert_eq!(node.chain().height(), 0);
     }
+
+    #[test]
+    fn persistent_runtime_restores_accepted_transactions_after_restart() {
+        let tx = fixture();
+        let mut ledger = Ledger::new(70).unwrap();
+        ledger.allocate_genesis(&tx.payload.sender, 1_000_000).unwrap();
+        let chain = ChainState::from_genesis(ledger, &"00".repeat(32), 100).unwrap();
+        let path = std::env::temp_dir().join(format!(
+            "ahmcoin-runtime-mempool-{}.json", std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+
+        {
+            let mut node = NodeRuntime::open_persistent(
+                chain.clone(), MempoolConfig::default(), &path
+            ).unwrap();
+            node.submit_transaction(tx.clone()).unwrap();
+            assert_eq!(node.mempool().len(), 1);
+        }
+
+        let restored = NodeRuntime::open_persistent(
+            chain, MempoolConfig::default(), &path
+        ).unwrap();
+        assert_eq!(restored.mempool().len(), 1);
+        assert_eq!(restored.mempool().transactions()[0].txid, tx.txid);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn persistent_runtime_rejects_corrupted_snapshot_on_startup() {
+        let tx = fixture();
+        let mut ledger = Ledger::new(70).unwrap();
+        ledger.allocate_genesis(&tx.payload.sender, 1_000_000).unwrap();
+        let chain = ChainState::from_genesis(ledger, &"00".repeat(32), 100).unwrap();
+        let path = std::env::temp_dir().join(format!(
+            "ahmcoin-runtime-corrupt-{}.json", std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let node = NodeRuntime::open_persistent(
+            chain.clone(), MempoolConfig::default(), &path
+        ).unwrap();
+        drop(node);
+        let mut snapshot: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        snapshot["payload"]["config"]["max_transactions"] = serde_json::json!(5001);
+        std::fs::write(&path, serde_json::to_vec(&snapshot).unwrap()).unwrap();
+        assert!(NodeRuntime::open_persistent(
+            chain, MempoolConfig::default(), &path
+        ).is_err());
+        let _ = std::fs::remove_file(path);
+    }
+
 }
