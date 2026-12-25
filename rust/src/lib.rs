@@ -1,7 +1,7 @@
 //! AHMCOIN deterministic state primitives.
 //!
 //! Experimental only. This crate is not yet a full node, consensus engine,
-//! transaction-signature verifier, or production ledger.
+//! or production-ready ledger.
 
 use std::collections::BTreeMap;
 
@@ -20,6 +20,7 @@ pub enum StateError {
     Overflow,
     DuplicateTransaction,
     SelfTransfer,
+    InvalidSignedTransaction,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,7 +88,7 @@ impl Ledger {
         tx: &SignedTransaction,
         producer_address: &str,
     ) -> Result<FeeSplit, StateError> {
-        verify_signed_transaction(tx).map_err(|_| StateError::InvalidAddress)?;
+        verify_signed_transaction(tx).map_err(|_| StateError::InvalidSignedTransaction)?;
         let transfer = Transfer {
             tx_id: tx.txid.clone(),
             sender: tx.payload.sender.clone(),
