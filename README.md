@@ -81,7 +81,7 @@ The intended responsibilities and integration boundaries for Rust, Python, TypeS
 
 ## Roadmap
 
-1. Define a versioned canonical block encoding, trusted genesis specification, and state-transition rules.
+1. Complete cross-language conformance vectors for the versioned block and transaction encodings; define a trusted genesis specification and state-transition rules.
 2. Turn the in-process runtime into a continuously running node daemon; add peer discovery, authenticated identities, encryption, quotas, automatic gossip, and synchronization.
 3. Specify and test consensus, fork choice, validator rules, reorganization handling, and attack resistance.
 4. Add a real RPC server, explorer, wallet UX, mining clients, and operational monitoring.
