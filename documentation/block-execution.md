@@ -1,6 +1,6 @@
 # Deterministic Block Execution Prototype
 
-**Status:** Implemented as a local Rust execution primitive; CI verification pending.
+**Status:** Experimental local Rust execution primitive; Rust tests pass in CI.
 **Copyright:** C-2026
 
 The Rust core now defines a block header (height, parent hash, timestamp, producer), a block containing signed transactions, deterministic SHA-256 block hashing, and a `ChainState` executor.
