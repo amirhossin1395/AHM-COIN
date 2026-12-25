@@ -86,7 +86,7 @@ class IndexInputs:
     gold: Decimal = D("100")
     market: Decimal = D("100")
     utility: Decimal = D("100")
-    reserves: Optional[Decimal] = D("100")
+    reserves: Optional[Decimal] = None
     network: Decimal = D("100")
     adoption: Decimal = D("100")
 
@@ -210,7 +210,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--gold-index", default="100")
     p.add_argument("--market-index", default="100")
     p.add_argument("--utility-index", default="100")
-    p.add_argument("--reserves-index", default="100",
+    p.add_argument("--reserves-index", default="missing",
                    help="use 'missing' when no independently audited reserves exist")
     p.add_argument("--network-index", default="100")
     p.add_argument("--adoption-index", default="100")
