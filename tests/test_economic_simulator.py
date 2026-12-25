@@ -54,6 +54,15 @@ class EconomicSimulatorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             simulate(Parameters(miner_share=D("0.7"), validator_share=D("0.2")))
 
+
+    def test_supply_policy_is_permanently_uncapped(self):
+        r = simulate(Parameters())
+        self.assertEqual(
+            r["assumptions"]["supply_policy"],
+            "uncapped_infinite_lifetime_supply",
+        )
+        self.assertIsNone(r["assumptions"]["hard_maximum_supply"])
+
     def test_block_interval_must_be_positive(self):
         with self.assertRaises(ValueError):
             blocks_in_period(86400, 0)
