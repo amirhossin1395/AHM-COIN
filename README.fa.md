@@ -76,7 +76,7 @@ API محلی JSON-RPC را در ترمینال دیگری اجرا کنید:
 ./rust/target/release/ahmcoin-node rpc --data ./ahmcoin-chain.json --listen 127.0.0.1:30334
 ```
 
-این API متدهای `ahm_chainStatus`، `ahm_blockByHeight`، `ahm_account` و `ahm_mempoolStatus` را ارائه می‌کند. فقط روی loopback، بدون احراز هویت و فقط‌خواندنی است؛ [راهنمای JSON-RPC](documentation/fa/json-rpc.md) را ببینید.
+این API متدهای `ahm_chainStatus`، `ahm_blockByHeight`، `ahm_blockRange` با حداکثر ۱۲۸ بلاک در هر درخواست، `ahm_account` و `ahm_mempoolStatus` را ارائه می‌کند. فقط روی loopback، بدون احراز هویت و فقط‌خواندنی است؛ [راهنمای JSON-RPC](documentation/fa/json-rpc.md) را ببینید.
 
 در ویندوز همین دستورها را با فایل `rust\target\release\ahmcoin-node.exe` اجرا کنید. این نود از workerهای هم‌زمان با سقف مشخص استفاده می‌کند، اما همچنان بدون احراز هویت و آزمایشی است؛ فقط روی localhost اجرا شود. [راهنمای اجرای نود](documentation/fa/node-runtime.md) را ببینید.
 
