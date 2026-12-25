@@ -12,6 +12,8 @@ The verifier checks:
 2. Ed25519 public-key encoding and the sender address derived from SHA-256(public_key), using the first 20 digest bytes.
 3. An Ed25519 signature over canonical UTF-8 JSON.
 4. The transaction ID: SHA-256 of canonical JSON containing `payload`, `public_key`, and `signature`.
+5. Canonical lowercase hexadecimal encoding for public key and signature.
+6. A bounded ASCII recipient address (`ahm1` prefix, 5–128 bytes).
 
 ## Canonical encoding
 
