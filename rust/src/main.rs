@@ -462,4 +462,49 @@ mod tests {
         assert_eq!(restored.blocks().len(), 0);
         fs::remove_file(archive).unwrap();
     }
+    #[test]
+    fn sync_from_trusted_peer_downloads_and_validates_blocks() {
+        let tx: SignedTransaction = serde_json::from_str(include_str!("../../tests/vectors/signed_transaction_v1.json")).unwrap();
+        let mut ledger = Ledger::new(70).unwrap();
+        ledger.allocate_genesis(&tx.payload.sender, 1_000_000).unwrap();
+        let genesis = ChainState::from_genesis(ledger, &"00".repeat(32), 0).unwrap();
+        let mut remote_chain = genesis.clone();
+        remote_chain.apply_block(&Block {
+            header: BlockHeader {
+                height: 1,
+                previous_hash: remote_chain.tip_hash().to_owned(),
+                timestamp: 1,
+                producer: "ahm1syncproducer".into(),
+            },
+            transactions: vec![tx],
+        }).unwrap();
+        let remote_runtime = NodeRuntime::new(remote_chain, MempoolConfig::default());
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let archive = std::env::temp_dir().join(format!("ahmcoin-sync-{}.json", std::process::id()));
+        let _ = fs::remove_file(&archive);
+        let server_archive = archive.clone();
+        let server = thread::spawn(move || {
+            let mut runtime = remote_runtime;
+            serve_one(&listener, &mut runtime, &server_archive, "trusted-sync-peer").unwrap();
+        });
+
+        let mempool_path = std::env::temp_dir().join(format!("ahmcoin-sync-pool-{}.json", std::process::id()));
+        let _ = fs::remove_file(&mempool_path);
+        let mut local_runtime = NodeRuntime::open_persistent(
+            genesis, MempoolConfig::default(), &mempool_path
+        ).unwrap();
+        let downloaded = sync_from_peer(
+            &mut local_runtime, address, "sync-test-client", &archive
+        ).unwrap();
+        server.join().unwrap();
+
+        assert_eq!(downloaded, 1);
+        assert_eq!(local_runtime.chain().height(), 1);
+        assert_eq!(ChainState::load_from_path(&archive).unwrap().height(), 1);
+        let _ = fs::remove_file(archive);
+        let _ = fs::remove_file(mempool_path);
+    }
+
 }
