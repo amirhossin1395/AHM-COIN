@@ -88,7 +88,7 @@ impl NodeRuntime {
                 }
             }
             P2pMessage::TransactionAccepted { .. }
-            | P2pMessage::TransactionRejected { .. } => Ok(None)
+            | P2pMessage::TransactionRejected { .. } => Ok(None),
             P2pMessage::RequestBlocks { start_height, max_count } => {
                 let count = (max_count as usize).min(MAX_BLOCKS_PER_BATCH);
                 let blocks = self.chain.blocks().iter()
