@@ -72,9 +72,23 @@ impl NodeRuntime {
             P2pMessage::Ping { nonce } => Ok(Some(P2pMessage::Pong { nonce })),
             P2pMessage::Pong { .. } => Ok(None),
             P2pMessage::Transaction { transaction } => {
-                self.submit_transaction(transaction)?;
-                Ok(None)
+                let txid = transaction.txid.clone();
+                match self.mempool.admit(self.chain.ledger(), transaction) {
+                    Ok(()) => Ok(Some(P2pMessage::TransactionAccepted { txid })),
+                    Err(error) => Ok(Some(P2pMessage::TransactionRejected {
+                        txid,
+                        reason: match error {
+                            MempoolError::Duplicate => "duplicate",
+                            MempoolError::Capacity => "mempool_full",
+                            MempoolError::TransactionTooLarge => "transaction_too_large",
+                            MempoolError::InvalidSignature => "invalid_signature",
+                            MempoolError::StateRejected => "state_rejected",
+                        }.to_owned(),
+                    })),
+                }
             }
+            P2pMessage::TransactionAccepted { .. }
+            | P2pMessage::TransactionRejected { .. } => Ok(None)
             P2pMessage::RequestBlocks { start_height, max_count } => {
                 let count = (max_count as usize).min(MAX_BLOCKS_PER_BATCH);
                 let blocks = self.chain.blocks().iter()
@@ -146,6 +160,34 @@ mod tests {
         let mut node = runtime();
         node.handle_message(P2pMessage::Transaction { transaction: fixture() }).unwrap();
         assert_eq!(node.mempool().len(), 1);
+    }
+
+    #[test]
+    fn transaction_message_returns_an_explicit_acceptance_acknowledgement() {
+        let mut node = runtime();
+        let tx = fixture();
+        let txid = tx.txid.clone();
+        assert_eq!(
+            node.handle_message(P2pMessage::Transaction { transaction: tx }).unwrap(),
+            Some(P2pMessage::TransactionAccepted { txid })
+        );
+        assert_eq!(node.mempool().len(), 1);
+    }
+
+    #[test]
+    fn transaction_message_returns_a_stable_rejection_code() {
+        let mut node = runtime();
+        let mut tx = fixture();
+        let txid = tx.txid.clone();
+        tx.payload.amount += 1;
+        assert_eq!(
+            node.handle_message(P2pMessage::Transaction { transaction: tx }).unwrap(),
+            Some(P2pMessage::TransactionRejected {
+                txid,
+                reason: "invalid_signature".into(),
+            })
+        );
+        assert!(node.mempool().is_empty());
     }
 
     #[test]
