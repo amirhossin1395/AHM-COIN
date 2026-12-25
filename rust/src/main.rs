@@ -11,6 +11,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
+fn require_loopback_listener(address: SocketAddr, service: &str) -> Result<(), String> {
+    if address.ip().is_loopback() {
+        Ok(())
+    } else {
+        Err(format!("{service} is restricted to loopback until peer identity authentication and encrypted transport are implemented"))
+    }
+}
+
 fn usage() {
     eprintln!("AHMCOIN experimental local ledger and TCP node");
     eprintln!("Usage:");
@@ -293,6 +301,7 @@ fn run() -> Result<(), String> {
             let allowlist = if allowed_ids.is_empty() { None } else { Some(allowed_ids) };
             let chain = ChainState::load_from_path(&data)
                 .map_err(|e| format!("cannot load chain archive: {e:?}"))?;
+            require_loopback_listener(listen, "P2P TCP service")?;
             let listener = TcpListener::bind(listen)
                 .map_err(|e| format!("cannot bind TCP listener: {e}"))?;
             let mempool_path = PathBuf::from(format!("{data}.mempool.json"));
@@ -327,9 +336,7 @@ fn run() -> Result<(), String> {
             let data = value(&args, "--data")?;
             let listen = value(&args, "--listen")?.parse::<SocketAddr>()
                 .map_err(|e| format!("invalid RPC listen address: {e}"))?;
-            if !listen.ip().is_loopback() {
-                return Err("read-only JSON-RPC can bind only to 127.0.0.1 or ::1".into());
-            }
+            require_loopback_listener(listen, "read-only JSON-RPC")?;
             let chain = ChainState::load_from_path(&data)
                 .map_err(|e| format!("cannot load chain archive: {e:?}"))?;
             let mempool_path = PathBuf::from(format!("{data}.mempool.json"));
@@ -375,6 +382,16 @@ fn main() {
 mod tests {
     use super::*;
     use std::thread;
+
+    #[test]
+    fn network_services_reject_non_loopback_bind_addresses() {
+        let local: SocketAddr = "127.0.0.1:30333".parse().unwrap();
+        let local_v6: SocketAddr = "[::1]:30333".parse().unwrap();
+        let remote: SocketAddr = "192.168.1.10:30333".parse().unwrap();
+        assert!(require_loopback_listener(local, "P2P").is_ok());
+        assert!(require_loopback_listener(local_v6, "RPC").is_ok());
+        assert!(require_loopback_listener(remote, "P2P").is_err());
+    }
 
     #[test]
     fn serve_one_handles_tcp_ping_and_pong() {
