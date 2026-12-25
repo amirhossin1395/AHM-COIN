@@ -205,6 +205,18 @@ mod tests {
     }
 
     #[test]
+    fn oversized_malformed_transaction_is_rejected_before_signature_work() {
+        let mut tx = signed(31, 0, 1, 10);
+        tx.signature.push_str(&"00".repeat(4096));
+        let ledger = Ledger::new(70).unwrap();
+        let mut pool = Mempool::new(MempoolConfig {
+            max_transactions: 10,
+            max_transaction_bytes: 256,
+        });
+        assert_eq!(pool.admit(&ledger, tx), Err(MempoolError::TransactionTooLarge));
+    }
+
+    #[test]
     fn enforces_capacity_and_transaction_size() {
         let tx = signed(4, 0, 1, 10);
         let ledger = funded(&tx);
