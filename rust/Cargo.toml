@@ -10,3 +10,7 @@ name = "ahmcoin_core"
 path = "src/lib.rs"
 
 [dependencies]
+ed25519-dalek = "2.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
