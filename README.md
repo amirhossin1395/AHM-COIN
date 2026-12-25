@@ -7,7 +7,7 @@
 **Implemented auxiliary tooling:** Go (read-only archive inspector; not consensus).  
 [English](README.md) | [فارسی](README.fa.md)  
 **Repository:** https://github.com/amirhossin1395/AHM-COIN  
-**Documentation:** [Bilingual documentation index](documentation/README.md) | [Network/mainnet readiness](documentation/mainnet-readiness.md) | [Chain sync](documentation/chain-sync.md)  
+**Documentation:** [Bilingual documentation index](documentation/README.md) | [Consensus design draft](documentation/consensus-protocol-draft.md) | [Security threat model](documentation/security-threat-model.md) | [Network/mainnet readiness](documentation/mainnet-readiness.md) | [Chain sync](documentation/chain-sync.md)  
 - [Local JSON-RPC API](documentation/json-rpc.md)
 **Source-language statistics:** [English report](documentation/technology-statistics.md) | [گزارش فارسی](documentation/fa/technology-statistics.md)
 
