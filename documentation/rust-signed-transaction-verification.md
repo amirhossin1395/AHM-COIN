@@ -1,6 +1,6 @@
 # Rust Signed Transaction Verification
 
-**Status:** experimental implementation; CI verification pending.
+**Status:** experimental Rust implementation; tests pass in CI.
 
 ## Purpose
 
