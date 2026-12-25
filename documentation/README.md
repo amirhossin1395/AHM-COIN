@@ -31,6 +31,7 @@ AHMCOIN is a blockchain research and prototyping project. Documentation distingu
 | آزمایشگاه مهندسی معکوس | [فارسی](fa/reverse-engineering-lab.md) | [English](reverse-engineering-lab.md) |
 | شاخص ارزش‌گذاری | [فارسی](fa/valuation-index-specification.md) | [English](valuation-index-specification.md) |
 | کیف پول و تراکنش امضاشده | [فارسی](fa/wallet-and-signed-transactions.md) | [English](wallet-and-signed-transactions.md) |
+| معماری مهندسی چندزبانه | [فارسی](fa/polyglot-engineering-architecture.md) | [English](polyglot-engineering-architecture.md) |
 
 ## وضعیت صداقت فنی / Technical truthfulness
 
