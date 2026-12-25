@@ -1,0 +1,42 @@
+name: AHMCOIN Rust and TypeScript checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  rust-tests:
+    name: Rust core tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Run Rust tests
+        run: cargo test --manifest-path rust/Cargo.toml --all-targets
+
+  typescript-sdk:
+    name: TypeScript SDK checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        working-directory: sdk/typescript
+        run: npm install --no-package-lock
+      - name: Type-check SDK
+        working-directory: sdk/typescript
+        run: npm run typecheck
+      - name: Build SDK
+        working-directory: sdk/typescript
+        run: npm run build
