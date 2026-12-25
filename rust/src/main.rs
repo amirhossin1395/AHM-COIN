@@ -12,6 +12,27 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
+struct ConnectionSlotGuard {
+    counter: Arc<AtomicUsize>,
+}
+
+impl ConnectionSlotGuard {
+    fn try_acquire(counter: Arc<AtomicUsize>, limit: usize) -> Option<Self> {
+        counter.fetch_update(
+            Ordering::AcqRel,
+            Ordering::Acquire,
+            |active| (active < limit).then_some(active + 1),
+        ).ok()?;
+        Some(Self { counter })
+    }
+}
+
+impl Drop for ConnectionSlotGuard {
+    fn drop(&mut self) {
+        self.counter.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
 fn require_loopback_listener(address: SocketAddr, service: &str) -> Result<(), String> {
     if address.ip().is_loopback() {
         Ok(())
@@ -133,25 +154,24 @@ fn serve(
             }
         };
 
-        let reserved = active_connections.fetch_update(
-            Ordering::AcqRel,
-            Ordering::Acquire,
-            |active| (active < max_peers).then_some(active + 1),
-        );
-        if reserved.is_err() {
+        let Some(connection_slot) = ConnectionSlotGuard::try_acquire(
+            Arc::clone(&active_connections),
+            max_peers,
+        ) else {
             eprintln!("Rejected connection from {address}: connection worker limit reached");
             drop(stream);
             continue;
-        }
+        };
 
         let worker_runtime = Arc::clone(&runtime);
         let worker_manager = Arc::clone(&manager);
         let worker_archive = archive_path.to_path_buf();
-        let worker_counter = Arc::clone(&active_connections);
         let worker_node_id = node_id.to_owned();
         let spawned = thread::Builder::new()
             .name(format!("ahm-conn-{}", address.port()))
             .spawn(move || {
+                // The guard releases the slot on normal return and during panic unwinding.
+                let _connection_slot = connection_slot;
                 let result = (|| -> Result<(), String> {
                     let peer = PeerConnection::from_stream(
                         stream,
@@ -171,10 +191,9 @@ fn serve(
                 if let Err(error) = result {
                     eprintln!("Connection from {address} closed: {error}");
                 }
-                worker_counter.fetch_sub(1, Ordering::AcqRel);
             });
         if let Err(error) = spawned {
-            active_connections.fetch_sub(1, Ordering::AcqRel);
+            // The rejected closure is dropped by Builder::spawn, releasing its guard.
             eprintln!("Could not start connection worker for {address}: {error}");
         }
     }
@@ -396,6 +415,29 @@ fn main() {
 mod tests {
     use super::*;
     use std::thread;
+
+    #[test]
+    fn connection_slot_guard_enforces_limit_and_releases_on_drop() {
+        let counter = Arc::new(AtomicUsize::new(0));
+        let first = ConnectionSlotGuard::try_acquire(Arc::clone(&counter), 1).unwrap();
+        assert_eq!(counter.load(Ordering::Acquire), 1);
+        assert!(ConnectionSlotGuard::try_acquire(Arc::clone(&counter), 1).is_none());
+        drop(first);
+        assert_eq!(counter.load(Ordering::Acquire), 0);
+        assert!(ConnectionSlotGuard::try_acquire(Arc::clone(&counter), 1).is_some());
+    }
+
+    #[test]
+    fn connection_slot_guard_releases_during_worker_panic() {
+        let counter = Arc::new(AtomicUsize::new(0));
+        let slot = ConnectionSlotGuard::try_acquire(Arc::clone(&counter), 1).unwrap();
+        let worker = thread::spawn(move || {
+            let _slot = slot;
+            panic!("simulated worker panic");
+        });
+        assert!(worker.join().is_err());
+        assert_eq!(counter.load(Ordering::Acquire), 0);
+    }
 
     #[test]
     fn network_services_reject_non_loopback_bind_addresses() {
