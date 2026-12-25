@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  economic-simulator-tests:
+  python-tests:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -19,7 +19,14 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install wallet dependency
+        run: python -m pip install -r requirements.txt
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
-      - name: Check CLI output
+      - name: Smoke-test economic simulator
         run: python -m scripts.economic_simulator --supply 10000000 --daily-fees 250
+      - name: Smoke-test local node
+        run: |
+          python node.py --data /tmp/ahmcoin-ci.json init
+          python node.py --data /tmp/ahmcoin-ci.json mine --miner ci-test
+          python node.py --data /tmp/ahmcoin-ci.json verify
