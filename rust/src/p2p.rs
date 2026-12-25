@@ -26,6 +26,13 @@ impl Handshake {
         }
     }
 
+    fn validate_local(&self) -> Result<(), P2pError> {
+        if self.node_id.is_empty() || self.node_id.len() > 128 {
+            return Err(P2pError::InvalidPeerId);
+        }
+        Ok(())
+    }
+
     fn validate_remote(&self, remote: &Self) -> Result<(), P2pError> {
         if remote.protocol_version != PROTOCOL_VERSION {
             return Err(P2pError::UnsupportedVersion);
@@ -104,6 +111,7 @@ fn exchange_handshake(
     stream: &mut TcpStream,
     local: &Handshake,
 ) -> Result<Handshake, P2pError> {
+    local.validate_local()?;
     stream.set_read_timeout(Some(HANDSHAKE_TIMEOUT))?;
     stream.set_write_timeout(Some(HANDSHAKE_TIMEOUT))?;
     let payload = serde_json::to_vec(local).map_err(|_| P2pError::InvalidFrame)?;
@@ -183,6 +191,16 @@ mod tests {
     fn rejects_malformed_json_frame() {
         let bytes = [0, 0, 0, 1, b'!'];
         assert_eq!(read_frame(&mut Cursor::new(bytes), 1024), Err(P2pError::InvalidFrame));
+    }
+
+    #[test]
+    fn rejects_invalid_local_peer_id() {
+        let local = Handshake {
+            protocol_version: PROTOCOL_VERSION,
+            chain_id: crate::signed_transaction::CHAIN_ID.to_owned(),
+            node_id: String::new(),
+        };
+        assert_eq!(local.validate_local(), Err(P2pError::InvalidPeerId));
     }
 
     #[test]
