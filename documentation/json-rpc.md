@@ -1,0 +1,52 @@
+# Local JSON-RPC API
+
+**Status:** experimental, read-only, loopback-only API. It is not a public RPC service.
+
+## Start
+
+```sh
+ahmcoin-node rpc --data ./data/chain.json --listen 127.0.0.1:30334
+```
+
+The command loads and replay-validates the chain archive and restores the persistent mempool sidecar. It refuses non-loopback listen addresses.
+
+## HTTP and JSON-RPC
+
+Send HTTP POST requests to `http://127.0.0.1:30334/` with `Content-Type: application/json`.
+
+### Chain status
+
+```sh
+curl -s http://127.0.0.1:30334/ \
+  -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","method":"ahm_chainStatus","params":{},"id":1}'
+```
+
+### Block by height
+
+```json
+{"jsonrpc":"2.0","method":"ahm_blockByHeight","params":{"height":1},"id":2}
+```
+
+### Account
+
+```json
+{"jsonrpc":"2.0","method":"ahm_account","params":{"address":"ahm1..."},"id":3}
+```
+
+### Mempool status
+
+```json
+{"jsonrpc":"2.0","method":"ahm_mempoolStatus","params":{},"id":4}
+```
+
+Amounts are returned as decimal strings to avoid JSON number precision loss for u128 values.
+
+## Safety boundary
+
+- Read-only methods only; no remote transaction submission or wallet signing.
+- Loopback addresses only; no authentication or TLS is provided.
+- Request headers are limited to 16 KiB and JSON bodies to 1 MiB.
+- Each connection handles one request and closes.
+- Do not tunnel or proxy this development endpoint onto a public interface.
+- This API is not yet a stable compatibility contract.
