@@ -43,7 +43,10 @@ AHMCOIN is a blockchain research and prototyping project. Documentation distingu
 | ذخیره‌سازی دائمی ممپول | [فارسی](fa/mempool-persistence.md) | [English](mempool-persistence.md) |
 | همگام‌سازی زنجیره از همتای مورداعتماد | [فارسی](fa/chain-sync.md) | [English](chain-sync.md) |
 | رابط JSON-RPC محلی | [فارسی](fa/json-rpc.md) | [English](json-rpc.md) |
-| پیش‌نویس پروتکل اجماع | [فارسی](fa/consensus-protocol-draft.md) | [English](consensus-protocol-draft.md) |\n| مدل تهدید امنیتی | [فارسی](fa/security-threat-model.md) | [English](security-threat-model.md) |\n| وضعیت شبکه و آمادگی انتشار عمومی | [فارسی](fa/mainnet-readiness.md) | [English](mainnet-readiness.md) |
+| SDK تایپ‌اسکریپت JSON-RPC | [راهنمای SDK](../sdk/typescript/README.md) | [SDK guide](../sdk/typescript/README.md) |
+| پیش‌نویس پروتکل اجماع | [فارسی](fa/consensus-protocol-draft.md) | [English](consensus-protocol-draft.md) |
+| مدل تهدید امنیتی | [فارسی](fa/security-threat-model.md) | [English](security-threat-model.md) |
+| وضعیت شبکه و آمادگی انتشار عمومی | [فارسی](fa/mainnet-readiness.md) | [English](mainnet-readiness.md) |
 | رابط خط فرمان دفترکل محلی Rust | [فارسی](fa/rust-local-ledger-cli.md) | [English](rust-local-ledger-cli.md) |
 | بازرس آرشیو Go | [فارسی](fa/go-archive-inspector.md) | [English](go-archive-inspector.md) |
 | آمار زبان‌های منبع و فناوری | [فارسی](fa/technology-statistics.md) | [English](technology-statistics.md) |
