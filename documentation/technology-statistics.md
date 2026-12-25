@@ -6,15 +6,15 @@
 
 | Language | Source bytes | Share of counted source | Status |
 |---|---:|---:|---|
-| AHMDev | 1,105 | 0.53% | Developer scripts; validated in CI |
-| C | 1,654 | 0.79% | Native C11 utilities; tested in CI |
-| C++ | 1,633 | 0.78% | Native C++20 utilities; tested in CI |
-| Rust | 139,908 | 66.85% | Experimental ledger, transaction execution, bounded TCP transport, persistent mempool, trusted-peer sync, and hardened loopback-only read-only JSON-RPC HTTP parser |
-| Python | 54,374 | 25.98% | Simulator, tools, wallet, and tests |
-| TypeScript | 2,692 | 1.29% | Initial SDK; type-check and build in CI |
-| Go | 7,929 | 3.79% | Read-only archive inspector; checksum and metadata tests in CI |
+| AHMDev | 1,105 | 0.52% | Developer scripts; validated in CI |
+| C | 1,654 | 0.78% | Native C11 utilities; tested in CI |
+| C++ | 1,633 | 0.77% | Native C++20 utilities; tested in CI |
+| Rust | 139,908 | 66.04% | Experimental ledger, transaction execution, bounded TCP transport, persistent mempool, trusted-peer sync, and hardened loopback-only read-only JSON-RPC HTTP parser |
+| Python | 54,374 | 25.66% | Simulator, tools, wallet, and tests |
+| TypeScript | 5,262 | 2.48% | Initial SDK; type-check and build in CI |
+| Go | 7,929 | 3.74% | Read-only archive inspector; checksum and metadata tests in CI |
 
-**Total counted source files:** 209,295 bytes.
+**Total counted source files:** 211,865 bytes.
 
 These percentages measure file size, not quality, progress, speed, or importance. Real source and test files are counted. Files with the .ahmdev extension are counted separately and are never mislabelled as Python or another language.
 
