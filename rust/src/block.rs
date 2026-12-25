@@ -1,6 +1,7 @@
 //! Deterministic local block execution prototype.
 //! This is not a network consensus or proof-of-work implementation.
 use crate::{Ledger, StateError, SignedTransaction};
+use crate::signed_transaction::canonical_txid_body;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
