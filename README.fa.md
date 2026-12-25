@@ -7,7 +7,7 @@
 **ابزار کمکی پیاده‌سازی‌شده:** Go (بازرس فقط‌خواندنی آرشیو؛ نه اجماع).  
 **زبان‌ها:** [فارسی](README.fa.md) | [English](README.md)  
 **مخزن:** https://github.com/amirhossin1395/AHM-COIN  
-**مستندات:** [فهرست دو‌زبانه](documentation/README.md) | [وضعیت شبکه و آمادگی انتشار عمومی](documentation/fa/mainnet-readiness.md) | [راهنمای همگام‌سازی زنجیره](documentation/fa/chain-sync.md)  
+**مستندات:** [فهرست دو‌زبانه](documentation/README.md) | [پیش‌نویس طراحی اجماع](documentation/fa/consensus-protocol-draft.md) | [مدل تهدید امنیتی](documentation/fa/security-threat-model.md) | [وضعیت شبکه و آمادگی انتشار عمومی](documentation/fa/mainnet-readiness.md) | [راهنمای همگام‌سازی زنجیره](documentation/fa/chain-sync.md)  
 - [رابط JSON-RPC محلی](documentation/fa/json-rpc.md)
 **آمار زبان‌های منبع:** [گزارش فارسی](documentation/fa/technology-statistics.md) | [English report](documentation/technology-statistics.md)
 
