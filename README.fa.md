@@ -8,6 +8,7 @@
 **زبان‌ها:** [فارسی](README.fa.md) | [English](README.md)  
 **مخزن:** https://github.com/amirhossin1395/AHM-COIN  
 **مستندات:** [فهرست دو‌زبانه](documentation/README.md) | [وضعیت شبکه و آمادگی انتشار عمومی](documentation/fa/mainnet-readiness.md) | [راهنمای همگام‌سازی زنجیره](documentation/fa/chain-sync.md)  
+- [رابط JSON-RPC محلی](documentation/fa/json-rpc.md)
 **آمار زبان‌های منبع:** [گزارش فارسی](documentation/fa/technology-statistics.md) | [English report](documentation/technology-statistics.md)
 
 > این مخزن شامل نمونه‌های اولیه و اسناد پژوهشی است. AHMCOIN هنوز ارز دیجیتال راه‌اندازی‌شده نیست، برای پول واقعی مناسب نیست و ممیزی مستقل امنیتی، حقوقی یا شرعی را نگذرانده است.
