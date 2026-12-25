@@ -11,7 +11,7 @@ use std::path::Path;
 pub mod block;
 pub mod signed_transaction;
 pub use signed_transaction::{verify_signed_transaction, SignedTransaction, TransactionError};
-pub use block::{block_hash, Block, BlockError, BlockHeader, ChainState};
+pub use block::{block_hash, Block, BlockError, BlockHeader, BlockStoreError, ChainState};
 
 pub type Amount = u128;
 
