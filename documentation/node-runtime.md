@@ -1,6 +1,6 @@
 # Integrated Rust Node Runtime
 
-**Status:** Experimental in-process integration layer.  
+**Status:** Experimental in-process runtime with a sequential TCP serve loop.  
 **Copyright:** C-2026
 
 ## What is implemented
@@ -40,16 +40,16 @@ A production genesis process must supply a reviewed, independently trusted alloc
 
 The runtime stages a cloned chain and mempool before committing block or batch changes. Every block still passes through `ChainState::apply_block`, which checks height, parent, timestamp, producer address, signatures, nonce, balances, and duplicate transactions through the canonical Rust state transition path.
 
-P2P message framing and the handshake are handled by `PeerConnection`. The runtime does not open sockets or run an accept loop itself.
+The CLI now exposes `init-chain`, `serve`, and `ping`. The serve loop accepts one peer at a time, reads one bounded message per connection, dispatches it to `NodeRuntime`, and persists accepted block batches to the chain archive before committing the staged runtime.
 
 ## Boundaries
 
-This is an in-process coordinator, not a complete node daemon. It does not provide:
+The CLI can run a basic TCP daemon, but this remains a minimal experimental node prototype. It does not provide:
 
 - Peer discovery, authenticated peer identities, TLS/Noise encryption, connection quotas, or peer reputation.
-- Automatic transaction gossip or automatic block synchronization loops.
+- Automatic transaction gossip, persistent peer sessions, or automatic block synchronization loops.
 - Fork choice, chain reorganization, consensus, validator election, or production mining.
-- Persistent mempool recovery or a database-backed chain store.
+- Persistent mempool recovery or a database-backed chain store. The chain history is saved as a checksummed JSON archive.
 - RPC server, wallet, explorer, or production genesis management.
 
-The TCP handshake currently checks only claimed protocol version and chain ID; it does not authenticate a peer's identity. Do not expose the prototype as a public production node or use it with real funds.
+Connections are sequential and process one message per connection. The TCP handshake currently checks only claimed protocol version and chain ID; it does not authenticate a peer's identity. Bind to `127.0.0.1` for local tests and do not expose this prototype to the public Internet. Do not expose the prototype as a public production node or use it with real funds.
