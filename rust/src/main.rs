@@ -1,6 +1,6 @@
 use ahmcoin_core::{
-    ChainState, Handshake, Ledger, MempoolConfig, NodeRuntime, PeerConnection,
-    P2pMessage, SignedTransaction,
+    Block, BlockHeader, ChainState, Handshake, Ledger, MempoolConfig, NodeRuntime,
+    PeerConnection, P2pMessage, SignedTransaction,
 };
 use std::env;
 use std::fs;
@@ -221,6 +221,45 @@ mod tests {
         let runtime = server.join().unwrap();
         assert_eq!(runtime.chain().height(), 0);
         let _ = fs::remove_file(archive);
+    }
+
+
+    #[test]
+    fn serve_one_persists_a_valid_received_block_batch() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let tx: SignedTransaction = serde_json::from_str(include_str!("../../tests/vectors/signed_transaction_v1.json")).unwrap();
+        let mut ledger = Ledger::new(70).unwrap();
+        ledger.allocate_genesis(&tx.payload.sender, 1_000_000).unwrap();
+        let chain = ChainState::from_genesis(ledger, &"00".repeat(32), 0).unwrap();
+        let mut runtime = NodeRuntime::new(chain, MempoolConfig::default());
+        let archive = std::env::temp_dir().join(format!("ahmcoin-serve-block-{}.json", std::process::id()));
+        let _ = fs::remove_file(&archive);
+        let server_archive = archive.clone();
+
+        let server = thread::spawn(move || {
+            serve_one(&listener, &mut runtime, &server_archive, "server-node").unwrap();
+            runtime
+        });
+        let mut client = PeerConnection::connect(address, &Handshake::local("client-node")).unwrap();
+        client.send(&P2pMessage::BlockBatch {
+            blocks: vec![Block {
+                header: BlockHeader {
+                    height: 1,
+                    previous_hash: "00".repeat(32),
+                    timestamp: 1,
+                    producer: "ahm1testproducer".into(),
+                },
+                transactions: vec![tx],
+            }],
+        }).unwrap();
+        drop(client);
+        let runtime = server.join().unwrap();
+        assert_eq!(runtime.chain().height(), 1);
+        let restored = ChainState::load_from_path(&archive).unwrap();
+        assert_eq!(restored.height(), 1);
+        assert_eq!(restored.blocks().len(), 1);
+        fs::remove_file(archive).unwrap();
     }
 
     #[test]
