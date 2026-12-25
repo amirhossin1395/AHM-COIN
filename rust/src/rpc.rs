@@ -144,35 +144,78 @@ pub fn handle_request(runtime: &NodeRuntime, body: &[u8]) -> Vec<u8> {
     })
 }
 
+fn read_bounded_line<R: BufRead>(
+    reader: &mut R,
+    maximum: usize,
+) -> Result<Option<Vec<u8>>, &'static str> {
+    let mut output = Vec::new();
+    loop {
+        let available = reader.fill_buf().map_err(|_| "header read failed")?;
+        if available.is_empty() {
+            return if output.is_empty() { Ok(None) } else { Err("incomplete header line") };
+        }
+        let newline = available.iter().position(|byte| *byte == b'\n');
+        let count = newline.map_or(available.len(), |index| index + 1);
+        if output.len().saturating_add(count) > maximum {
+            return Err("headers too large");
+        }
+        output.extend_from_slice(&available[..count]);
+        reader.consume(count);
+        if newline.is_some() {
+            return Ok(Some(output));
+        }
+    }
+}
+
 fn read_http_body(stream: &mut TcpStream) -> Result<Vec<u8>, &'static str> {
     stream.set_read_timeout(Some(IO_TIMEOUT)).map_err(|_| "timeout setup failed")?;
     stream.set_write_timeout(Some(IO_TIMEOUT)).map_err(|_| "timeout setup failed")?;
+    let port = stream.local_addr().map_err(|_| "local address unavailable")?.port();
+    let expected_host_v4 = format!("127.0.0.1:{port}");
+    let expected_host_v6 = format!("[::1]:{port}");
     let mut reader = BufReader::new(stream);
-    let mut request_line = String::new();
-    reader.read_line(&mut request_line).map_err(|_| "request read failed")?;
-    if request_line.len() > 4096 || !request_line.starts_with("POST ") {
-        return Err("only POST is supported");
+    let request_line = read_bounded_line(&mut reader, 4096)?
+        .ok_or("incomplete request line")?;
+    if request_line != b"POST / HTTP/1.1\r\n" {
+        return Err("only POST / HTTP/1.1 is supported");
     }
 
     let mut header_bytes = request_line.len();
     let mut content_length = None;
+    let mut content_type_ok = false;
+    let mut host_ok = false;
+    let mut origin_seen = false;
     loop {
-        let mut line = String::new();
-        let read = reader.read_line(&mut line).map_err(|_| "header read failed")?;
-        if read == 0 { return Err("incomplete headers"); }
-        header_bytes = header_bytes.saturating_add(read);
-        if header_bytes > MAX_HEADER_BYTES { return Err("headers too large"); }
-        if line == "\r\n" || line == "\n" { break; }
+        let remaining = MAX_HEADER_BYTES.saturating_sub(header_bytes);
+        let line = read_bounded_line(&mut reader, remaining)?
+            .ok_or("incomplete headers")?;
+        header_bytes = header_bytes.saturating_add(line.len());
+        if line == b"\r\n" || line == b"\n" { break; }
+        let line = std::str::from_utf8(&line).map_err(|_| "headers must be valid ASCII")?;
         let (name, value) = line.split_once(':').ok_or("malformed header")?;
+        let value = value.trim();
         if name.eq_ignore_ascii_case("content-length") {
             if content_length.is_some() { return Err("duplicate content length"); }
-            content_length = Some(value.trim().parse::<usize>().map_err(|_| "invalid content length")?);
-        }
-        if name.eq_ignore_ascii_case("transfer-encoding") {
+            content_length = Some(value.parse::<usize>().map_err(|_| "invalid content length")?);
+        } else if name.eq_ignore_ascii_case("content-type") {
+            if content_type_ok { return Err("duplicate content type"); }
+            let media_type = value.split(';').next().unwrap_or("").trim();
+            content_type_ok = media_type.eq_ignore_ascii_case("application/json");
+        } else if name.eq_ignore_ascii_case("host") {
+            if host_ok { return Err("duplicate host header"); }
+            host_ok = value.eq_ignore_ascii_case(&expected_host_v4)
+                || value.eq_ignore_ascii_case(&expected_host_v6)
+                || value.eq_ignore_ascii_case(&format!("localhost:{port}"));
+        } else if name.eq_ignore_ascii_case("origin") {
+            origin_seen = true;
+        } else if name.eq_ignore_ascii_case("transfer-encoding") {
             return Err("transfer encoding is not supported");
         }
     }
 
+    if !host_ok { return Err("Host must match the loopback RPC listener"); }
+    if !content_type_ok { return Err("Content-Type must be application/json"); }
+    if origin_seen { return Err("browser Origin requests are not supported"); }
     let length = content_length.ok_or("content length is required")?;
     if length > MAX_BODY_BYTES { return Err("request body too large"); }
     let mut body = vec![0u8; length];
@@ -180,10 +223,15 @@ fn read_http_body(stream: &mut TcpStream) -> Result<Vec<u8>, &'static str> {
     Ok(body)
 }
 
-fn write_http_response(stream: &mut TcpStream, body: &[u8]) -> std::io::Result<()> {
+fn write_http_response(
+    stream: &mut TcpStream,
+    body: &[u8],
+    status: u16,
+) -> std::io::Result<()> {
+    let reason = if status == 200 { "OK" } else { "Bad Request" };
     write!(
         stream,
-        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\n\r\n",
+        "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\n\r\n",
         body.len()
     )?;
     stream.write_all(body)?;
@@ -213,12 +261,12 @@ pub fn serve(listener: TcpListener, runtime: NodeRuntime) -> Result<(), String> 
             Err(message) => {
                 let body = serde_json::to_vec(&failure(Value::Null, -32600, message)).unwrap();
                 // Best-effort error response; malformed clients are then disconnected.
-                let _ = write_http_response(&mut stream, &body);
+                let _ = write_http_response(&mut stream, &body, 400);
                 continue;
             }
         };
         let body = handle_request(&runtime, &request_body);
-        if let Err(error) = write_http_response(&mut stream, &body) {
+        if let Err(error) = write_http_response(&mut stream, &body, 200) {
             eprintln!("RPC response write error: {error}");
         }
     }
@@ -238,6 +286,23 @@ mod tests {
 
     fn parsed(runtime: &NodeRuntime, body: &str) -> Value {
         serde_json::from_slice(&handle_request(runtime, body.as_bytes())).unwrap()
+    }
+
+    #[test]
+    fn bounded_header_reader_rejects_oversized_single_line() {
+        let input = vec![b'a'; 32];
+        let mut reader = BufReader::new(input.as_slice());
+        assert_eq!(read_bounded_line(&mut reader, 16), Err("headers too large"));
+    }
+
+    #[test]
+    fn bounded_header_reader_stops_at_newline_without_consuming_body() {
+        let input = b"Header: value\r\nBODY";
+        let mut reader = BufReader::new(&input[..]);
+        assert_eq!(read_bounded_line(&mut reader, 32).unwrap().unwrap(), b"Header: value\r\n");
+        let mut body = [0u8; 4];
+        reader.read_exact(&mut body).unwrap();
+        assert_eq!(&body, b"BODY");
     }
 
     #[test]
