@@ -1,2 +1,64 @@
-# AHM-COIN
-AHMCOIN — An independent, open-source blockchain ecosystem built for the next generation of digital currency. Featuring hybrid PoW + PoS consensus, CPU/GPU mining, memory-hard algorithms, decentralized nodes, smart contracts, wallets, and developer tools.
+# AHMCOIN
+
+**AHMCOIN** is an experimental open-source blockchain research project.  
+**Copyright:** C-2026
+
+> This repository contains prototypes and research documents. It is not a launched cryptocurrency, is not suitable for real funds, and has not undergone independent security, legal, or Sharia audits.
+
+## Current implementation
+
+- Offline economic simulator with an uncapped lifetime-supply assumption and explicit issuance parameters.
+- Local single-process test-chain prototype with SHA-256 block hashing and demonstration proof-of-work.
+- Encrypted Ed25519 wallet keystore prototype using scrypt and AES-256-GCM.
+- Signed transaction envelope and signature verification primitives.
+- Unit tests and GitHub Actions workflow.
+
+## Quick start
+
+Python 3.10+ is required. Install the wallet dependency:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Initialize and use a local demo chain:
+
+```bash
+python node.py init
+python node.py mine --miner demo-miner
+python node.py status
+python node.py verify
+```
+
+Create an encrypted prototype wallet:
+
+```bash
+python wallet_cli.py create --out wallets/my-wallet.json
+```
+
+Run tests:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## Important limitations
+
+The current chain is local and single-node. It does not yet provide peer discovery or synchronization, production consensus, account balances, on-chain signed transaction execution, a mempool, production mining, smart contracts, a production wallet, or a block explorer. The wallet signature envelope is not yet integrated into block validation. Do not use it to hold or transfer real value.
+
+## Supply policy
+
+The current economic draft specifies **no hard maximum lifetime supply**. This does not mean uncontrolled issuance. The emission schedule, inflation controls, validator incentives, and security budget must be fully specified and stress-tested before any public testnet or mainnet.
+
+## Roadmap
+
+1. Integrate signed transactions with deterministic account state, balances, nonce checks, and fees.
+2. Add mempool policy and transaction/block validation.
+3. Add authenticated peer-to-peer networking and synchronization.
+4. Specify and test consensus, fork choice, validator rules, and attack resistance.
+5. Add RPC/API, explorer, wallet UX, mining clients, and operational monitoring.
+6. Conduct independent security, economic, legal, privacy, and Sharia reviews before any real-world launch.
+
+## License and brand
+
+Source code is licensed under Apache-2.0 where the repository license file applies. The license does not grant ownership of the AHMCOIN name, logo, or trademarks.
