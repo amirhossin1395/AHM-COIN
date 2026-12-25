@@ -4,6 +4,9 @@
 //! or production-ready ledger.
 
 use std::collections::BTreeMap;
+use std::fs::{self, File, OpenOptions};
+use std::io::{Read, Write};
+use std::path::Path;
 
 pub mod signed_transaction;
 pub use signed_transaction::{verify_signed_transaction, SignedTransaction, TransactionError};
@@ -21,9 +24,13 @@ pub enum StateError {
     DuplicateTransaction,
     SelfTransfer,
     InvalidSignedTransaction,
+    PersistenceError(String),
+    CorruptSnapshot,
+    UnsupportedSnapshotVersion,
+    WrongSnapshotChain,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Account {
     pub balance: Amount,
     pub nonce: u64,
@@ -49,7 +56,7 @@ pub struct FeeSplit {
     pub treasury: Amount,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Ledger {
     accounts: BTreeMap<String, Account>,
     applied_transactions: Vec<String>,
@@ -81,6 +88,95 @@ impl Ledger {
     }
 
     pub fn treasury_balance(&self) -> Amount { self.treasury_balance }
+
+    /// Persist a deterministic, checksummed snapshot using a temporary file + rename.
+    /// This detects accidental corruption; it is not an authenticated database.
+    pub fn save_to_path(&self, path: impl AsRef<Path>) -> Result<(), StateError> {
+        self.validate_internal_state()?;
+        let path = path.as_ref();
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() {
+                fs::create_dir_all(parent).map_err(|e| StateError::PersistenceError(e.to_string()))?;
+            }
+        }
+        let payload = SnapshotPayload {
+            format_version: SNAPSHOT_FORMAT_VERSION,
+            chain_id: signed_transaction::CHAIN_ID.to_owned(),
+            ledger: self.clone(),
+        };
+        let payload_bytes = serde_json::to_vec(&payload)
+            .map_err(|e| StateError::PersistenceError(e.to_string()))?;
+        let checksum = sha256_hex(&payload_bytes);
+        let snapshot = SnapshotFile {
+            format_version: SNAPSHOT_FORMAT_VERSION,
+            chain_id: signed_transaction::CHAIN_ID.to_owned(),
+            ledger: self.clone(),
+            checksum,
+        };
+        let bytes = serde_json::to_vec_pretty(&snapshot)
+            .map_err(|e| StateError::PersistenceError(e.to_string()))?;
+        let mut temp = path.as_os_str().to_os_string();
+        temp.push(format!(".tmp-{}", std::process::id()));
+        let temp_path = std::path::PathBuf::from(temp);
+        let write_result = (|| {
+            let mut file = OpenOptions::new().write(true).create(true).truncate(true).open(&temp_path)?;
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+            fs::rename(&temp_path, path)?;
+            Ok::<(), std::io::Error>(())
+        })();
+        if let Err(error) = write_result {
+            let _ = fs::remove_file(&temp_path);
+            return Err(StateError::PersistenceError(error.to_string()));
+        }
+        Ok(())
+    }
+
+    /// Load and validate a snapshot. The checksum protects against accidental
+    /// damage, not malicious replacement by an attacker who can rewrite the file.
+    pub fn load_from_path(path: impl AsRef<Path>) -> Result<Self, StateError> {
+        let mut file = File::open(path.as_ref())
+            .map_err(|e| StateError::PersistenceError(e.to_string()))?;
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes)
+            .map_err(|e| StateError::PersistenceError(e.to_string()))?;
+        let snapshot: SnapshotFile = serde_json::from_slice(&bytes)
+            .map_err(|_| StateError::CorruptSnapshot)?;
+        if snapshot.format_version != SNAPSHOT_FORMAT_VERSION {
+            return Err(StateError::UnsupportedSnapshotVersion);
+        }
+        if snapshot.chain_id != signed_transaction::CHAIN_ID {
+            return Err(StateError::WrongSnapshotChain);
+        }
+        let payload = SnapshotPayload {
+            format_version: snapshot.format_version,
+            chain_id: snapshot.chain_id,
+            ledger: snapshot.ledger.clone(),
+        };
+        let payload_bytes = serde_json::to_vec(&payload)
+            .map_err(|_| StateError::CorruptSnapshot)?;
+        if sha256_hex(&payload_bytes) != snapshot.checksum {
+            return Err(StateError::CorruptSnapshot);
+        }
+        snapshot.ledger.validate_internal_state()?;
+        Ok(snapshot.ledger)
+    }
+
+    fn validate_internal_state(&self) -> Result<(), StateError> {
+        if self.producer_fee_percent > 100 {
+            return Err(StateError::InvalidFee);
+        }
+        for address in self.accounts.keys() {
+            validate_address(address)?;
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for txid in &self.applied_transactions {
+            if txid.is_empty() || !seen.insert(txid) {
+                return Err(StateError::CorruptSnapshot);
+            }
+        }
+        Ok(())
+    }
 
     /// Verify a wallet-signed transaction before applying its state transition.
     pub fn apply_signed_transaction(
@@ -148,6 +244,30 @@ impl Ledger {
         self.applied_transactions.push(tx.tx_id.clone());
         Ok(FeeSplit { producer: producer_fee, treasury: treasury_fee })
     }
+}
+
+
+const SNAPSHOT_FORMAT_VERSION: u32 = 1;
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct SnapshotPayload {
+    format_version: u32,
+    chain_id: String,
+    ledger: Ledger,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct SnapshotFile {
+    format_version: u32,
+    chain_id: String,
+    ledger: Ledger,
+    checksum: String,
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::Digest;
+    let digest = sha2::Sha256::digest(bytes);
+    digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn validate_address(address: &str) -> Result<(), StateError> {
@@ -232,6 +352,38 @@ mod tests {
         let tx = Transfer { tx_id: "poor".into(), sender: alice, recipient: bob, amount: 10, fee: 1, nonce: 0 };
         assert_eq!(ledger.apply_transfer(&tx, &miner), Err(StateError::InsufficientBalance));
         assert_eq!(ledger, before);
+    }
+
+
+    #[test]
+    fn snapshot_roundtrip_preserves_balances_nonce_fees_and_replay_guard() {
+        let alice = addr("alice"); let bob = addr("bob"); let miner = addr("miner");
+        let mut ledger = Ledger::new(70).unwrap();
+        ledger.allocate_genesis(&alice, 1_000).unwrap();
+        let tx = Transfer { tx_id: "persisted-tx".into(), sender: alice.clone(), recipient: bob.clone(), amount: 100, fee: 10, nonce: 0 };
+        ledger.apply_transfer(&tx, &miner).unwrap();
+        let folder = std::env::temp_dir().join(format!("ahmcoin-ledger-test-{}", std::process::id()));
+        let path = folder.join("state.json");
+        let _ = std::fs::remove_dir_all(&folder);
+        ledger.save_to_path(&path).unwrap();
+        let restored = Ledger::load_from_path(&path).unwrap();
+        assert_eq!(restored, ledger);
+        assert_eq!(restored.apply_transfer(&tx, &miner), Err(StateError::DuplicateTransaction));
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn corrupted_snapshot_is_rejected() {
+        let folder = std::env::temp_dir().join(format!("ahmcoin-corrupt-test-{}", std::process::id()));
+        let path = folder.join("state.json");
+        let _ = std::fs::remove_dir_all(&folder);
+        let ledger = Ledger::new(70).unwrap();
+        ledger.save_to_path(&path).unwrap();
+        let mut value: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        value["ledger"]["treasury_balance"] = serde_json::json!(123);
+        std::fs::write(&path, serde_json::to_vec(&value).unwrap()).unwrap();
+        assert_eq!(Ledger::load_from_path(&path), Err(StateError::CorruptSnapshot));
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
