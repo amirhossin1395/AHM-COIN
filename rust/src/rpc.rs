@@ -524,7 +524,7 @@ mod tests {
         assert!(empty["result"]["next_offset"].is_null());
         let bad = parsed(&node, r#"{"jsonrpc":"2.0","method":"ahm_mempoolTransactions","params":{"limit":101},"id":42}"#);
         assert_eq!(bad["error"]["code"], -32602);
-        let missing = parsed(&node, r#"{"jsonrpc":"2.0","method":"ahm_transactionById","params":{"txid":"missing"},"id":43}"#);
+        let missing = parsed(&node, &format!(r#"{{"jsonrpc":"2.0","method":"ahm_transactionById","params":{{"txid":"{}"}},"id":43}}"#, "ff".repeat(32)));
         assert_eq!(missing["error"]["code"], -32004);
     }
 
