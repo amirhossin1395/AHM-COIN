@@ -60,7 +60,7 @@ Build the experimental Rust TCP node and initialize an empty chain archive:
 ```bash
 cargo build --release --manifest-path rust/Cargo.toml
 ./rust/target/release/ahmcoin-node init-chain --data ./ahmcoin-chain.json
-./rust/target/release/ahmcoin-node serve --data ./ahmcoin-chain.json --listen 127.0.0.1:30333 --node-id node-a
+./rust/target/release/ahmcoin-node serve --data ./ahmcoin-chain.json --listen 127.0.0.1:30333 --node-id node-a --max-peers 16
 ```
 
 In another terminal, test a local peer handshake and ping/pong:
@@ -86,7 +86,7 @@ python scripts/language_stats.py --check
 
 ## Important limitations
 
-The Python demonstration chain remains local and single-node. The Rust ChainState does execute signed transactions atomically within a local block and can archive/replay its block history; this is separate from the Python demo chain and the current CLI does not yet expose full ChainState operation. The Rust CLI does not create genesis funds; its ledger apply command requires an already funded ledger snapshot. The `init-chain` command creates an empty experimental chain archive, and `serve` defaults to an explicitly supplied listen address. An in-memory mempool, minimal TCP transport, and NodeRuntime are connected to an experimental sequential TCP daemon. The daemon handles one message per connection, persists accepted block batches, and supports a ping/pong probe; it is not production-ready. There is no peer discovery, authenticated peer identity, encrypted transport, automatic transaction gossip, automatic block synchronization, fork choice, production consensus, production mining, smart contracts, production wallet, or block explorer. Block and ledger archive checksums detect accidental corruption but do not authenticate data against malicious replacement. Do not use this software to hold or transfer real value.
+The Python demonstration chain remains local and single-node. The Rust ChainState does execute signed transactions atomically within a local block and can archive/replay its block history; this is separate from the Python demo chain and the current CLI does not yet expose full ChainState operation. The Rust CLI does not create genesis funds; its ledger apply command requires an already funded ledger snapshot. The `init-chain` command creates an empty experimental chain archive, and `serve` defaults to an explicitly supplied listen address. An in-memory mempool, minimal TCP transport, and NodeRuntime are connected to an experimental bounded-concurrency TCP daemon. Admitted peers are handled by a capped worker pool, with optional claimed-node-ID allowlisting; state changes and archive writes remain serialized. Each connection handles one message and closes. Peer IDs are not cryptographically authenticated, transport is not encrypted, and the node is not production-ready. There is no peer discovery, cryptographically authenticated peer identity, encrypted transport, automatic transaction gossip, automatic block synchronization, fork choice, production consensus, production mining, smart contracts, production wallet, or block explorer. Block and ledger archive checksums detect accidental corruption but do not authenticate data against malicious replacement. Do not use this software to hold or transfer real value.
 
 ## Supply policy
 
