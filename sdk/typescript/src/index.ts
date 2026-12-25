@@ -55,6 +55,25 @@ export interface MempoolStatus {
   transaction_ids: string[];
 }
 
+export interface BlockHashInfo {
+  height: number;
+  hash: string;
+}
+
+export interface TransactionInfo {
+  transaction: JsonValue;
+  status: "pending" | "included";
+  block_height: number | null;
+  block_hash: string | null;
+}
+
+export interface MempoolPage {
+  transactions: JsonValue[];
+  total: number;
+  offset: number;
+  next_offset: number | null;
+}
+
 export class AhmcoinRpcError extends Error {
   constructor(
     public readonly code: number,
@@ -192,5 +211,36 @@ export class AhmcoinClient {
 
   getMempoolStatus(): Promise<MempoolStatus> {
     return this.call<MempoolStatus>("ahm_mempoolStatus");
+  }
+
+  getBlockHashByHeight(height: number): Promise<BlockHashInfo> {
+    if (!Number.isSafeInteger(height) || height < 0) {
+      throw new RangeError("Block height must be a non-negative safe integer");
+    }
+    return this.call<BlockHashInfo>("ahm_blockHashByHeight", { height });
+  }
+
+  getBlockByHash(hash: string): Promise<JsonValue> {
+    if (!/^[0-9a-f]{64}$/.test(hash)) {
+      throw new TypeError("Block hash must be 64 lowercase hexadecimal characters");
+    }
+    return this.call<JsonValue>("ahm_blockByHash", { hash });
+  }
+
+  getTransactionById(txid: string): Promise<TransactionInfo> {
+    if (!/^[\x21-\x7e]{1,128}$/.test(txid)) {
+      throw new TypeError("Transaction ID must be 1..128 printable ASCII characters");
+    }
+    return this.call<TransactionInfo>("ahm_transactionById", { txid });
+  }
+
+  getMempoolTransactions(limit = 50, offset = 0): Promise<MempoolPage> {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new RangeError("Mempool page limit must be between 1 and 100");
+    }
+    if (!Number.isSafeInteger(offset) || offset < 0) {
+      throw new RangeError("Mempool offset must be a non-negative safe integer");
+    }
+    return this.call<MempoolPage>("ahm_mempoolTransactions", { limit, offset });
   }
 }
