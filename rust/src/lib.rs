@@ -10,12 +10,14 @@ use std::path::Path;
 
 pub mod block;
 pub mod mempool;
+pub mod mempool_store;
 pub mod p2p;
 pub mod runtime;
 pub mod signed_transaction;
 pub use signed_transaction::{verify_signed_transaction, SignedTransaction, TransactionError};
 pub use block::{block_hash, canonical_block_bytes, Block, BlockError, BlockHeader, BlockStoreError, ChainState};
 pub use mempool::{Mempool, MempoolConfig, MempoolError};
+pub use mempool_store::{load as load_mempool, save as save_mempool, MempoolStoreError};
 pub use p2p::{Handshake, P2pError, P2pMessage, PeerConnection, PeerManager};
 pub use runtime::{NodeRuntime, RuntimeError, MAX_BLOCKS_PER_BATCH};
 
