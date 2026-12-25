@@ -41,7 +41,7 @@ A production genesis process must supply a reviewed, independently trusted alloc
 
 The runtime stages a cloned chain and mempool before committing block or batch changes. Every block still passes through `ChainState::apply_block`, which checks height, parent, timestamp, producer address, signatures, nonce, balances, and duplicate transactions through the canonical Rust state transition path.
 
-The CLI now exposes `init-chain`, `serve`, and `ping`. The accept loop performs the peer handshake sequentially, then hands admitted peers to bounded worker threads. Each worker reads one bounded message per connection and dispatches it to `NodeRuntime`. The `serve` CLI restores the mempool sidecar at startup and persists accepted mempool changes. Accepted block batches are written to the chain archive. The chain archive and mempool sidecar are separate files, so cross-file crash atomicity is not guaranteed.
+The CLI exposes `init-chain`, `serve`, `ping`, paginated trusted-peer `sync`, and loopback-only read-only `rpc`. The accept loop performs the peer handshake sequentially, then hands admitted peers to bounded worker threads. Each worker reads one bounded message per connection and dispatches it to `NodeRuntime`. The `serve` CLI restores the mempool sidecar at startup and persists accepted mempool changes. Accepted block batches are written to the chain archive. The chain archive and mempool sidecar are separate files, so cross-file crash atomicity is not guaranteed. The RPC server provides read-only chain status, block-by-height, bounded block-range pagination (up to 128 blocks), account, and mempool-status methods; it binds to loopback only.
 
 ## Boundaries
 
@@ -50,7 +50,7 @@ The CLI can run a basic TCP daemon, but this remains a minimal experimental node
 - Peer discovery, authenticated peer identities, TLS/Noise encryption, connection quotas, or peer reputation.
 - Automatic transaction gossip, persistent peer sessions, or automatic block synchronization loops. Transaction submission now returns a per-message acknowledgement, but there is still no automatic retry or gossip layer.
 - Fork choice, chain reorganization, consensus, validator election, or production mining.
-- Persistent mempool recovery or a database-backed chain store. The chain history is saved as a checksummed JSON archive.
-- RPC server, wallet, explorer, or production genesis management.
+- A database-backed unified chain-and-mempool store or cross-file crash atomicity. The chain history is saved as a checksummed JSON archive and the mempool uses a separate checksummed sidecar snapshot.
+- A production RPC service, wallet, explorer, or production genesis management. The existing JSON-RPC endpoint is experimental, read-only, and loopback-only.
 
-Connections are sequential and process one message per connection. The TCP handshake currently checks only claimed protocol version and chain ID; it does not authenticate a peer's identity. Bind to `127.0.0.1` for local tests and do not expose this prototype to the public Internet. Do not expose the prototype as a public production node or use it with real funds.
+The accept loop performs handshakes sequentially, then admitted peers are handled by bounded worker threads; each connection processes one message and closes. The TCP handshake currently checks only claimed protocol version and chain ID; it does not authenticate a peer's identity. Bind to `127.0.0.1` for local tests and do not expose this prototype to the public Internet. Do not expose the prototype as a public production node or use it with real funds.
