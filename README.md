@@ -24,7 +24,7 @@
 - Experimental TCP peer transport with bounded length-prefixed frames, chain/protocol handshake checks, and localhost ping/pong integration tests; peer identity is not cryptographically authenticated and transport is not encrypted.
 - In-process Rust NodeRuntime connecting the chain executor, mempool, and P2P message handling, including atomic block-batch application and mempool reconciliation.
 - Rust ledger snapshot persistence with version and SHA-256 integrity check (not authenticated storage).
-- Rust local CLI for empty-ledger initialization, status, snapshot verification, and signed-transaction application to an already funded state.
+- Rust CLI for empty-ledger initialization, status, snapshot verification, signed-transaction application, empty chain-archive initialization, sequential TCP serving, and a peer ping/pong check.
 - Isolated account-state prototype with explicit genesis allocations, balance checks, sequential nonces, replay rejection, and deterministic fee accounting.
 - Standalone C11 byte/checked-arithmetic utilities with tests.
 - Standalone C++20 operational latency-summary utility with tests.
@@ -70,7 +70,7 @@ python scripts/language_stats.py --check
 
 ## Important limitations
 
-The Python demonstration chain remains local and single-node. The Rust ChainState does execute signed transactions atomically within a local block and can archive/replay its block history; this is separate from the Python demo chain and the current CLI does not yet expose full ChainState operation. The Rust CLI does not create genesis funds; its ledger apply command requires an already funded ledger snapshot. An in-memory mempool, minimal TCP transport, and in-process NodeRuntime integration layer exist, but there is not yet a continuously running network daemon. There is no peer discovery, authenticated peer identity, encrypted transport, automatic transaction gossip, automatic block synchronization, fork choice, production consensus, production mining, smart contracts, production wallet, or block explorer. Block and ledger archive checksums detect accidental corruption but do not authenticate data against malicious replacement. Do not use this software to hold or transfer real value.
+The Python demonstration chain remains local and single-node. The Rust ChainState does execute signed transactions atomically within a local block and can archive/replay its block history; this is separate from the Python demo chain and the current CLI does not yet expose full ChainState operation. The Rust CLI does not create genesis funds; its ledger apply command requires an already funded ledger snapshot. The `init-chain` command creates an empty experimental chain archive, and `serve` defaults to an explicitly supplied listen address. An in-memory mempool, minimal TCP transport, and NodeRuntime are connected to an experimental sequential TCP daemon. The daemon handles one message per connection, persists accepted block batches, and supports a ping/pong probe; it is not production-ready. There is no peer discovery, authenticated peer identity, encrypted transport, automatic transaction gossip, automatic block synchronization, fork choice, production consensus, production mining, smart contracts, production wallet, or block explorer. Block and ledger archive checksums detect accidental corruption but do not authenticate data against malicious replacement. Do not use this software to hold or transfer real value.
 
 ## Supply policy
 
@@ -83,7 +83,7 @@ The intended responsibilities and integration boundaries for Rust, Python, TypeS
 ## Roadmap
 
 1. Complete cross-language conformance vectors for the versioned block and transaction encodings; define a trusted genesis specification and state-transition rules.
-2. Turn the in-process runtime into a continuously running node daemon; add peer discovery, authenticated identities, encryption, quotas, automatic gossip, and synchronization.
+2. Upgrade the sequential TCP daemon with bounded concurrent I/O, peer discovery, authenticated identities, encryption, quotas, automatic gossip, and synchronization.
 3. Specify and test consensus, fork choice, validator rules, reorganization handling, and attack resistance.
 4. Add a real RPC server, explorer, wallet UX, mining clients, and operational monitoring.
 5. Conduct independent security, economic, legal, privacy, and Sharia reviews before any real-world launch.
