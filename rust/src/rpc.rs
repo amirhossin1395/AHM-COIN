@@ -274,6 +274,32 @@ mod tests {
     }
 
     #[test]
+    fn block_range_returns_stored_block_and_final_page_cursor() {
+        use crate::signed_transaction::SignedTransaction;
+        let tx: SignedTransaction = serde_json::from_str(
+            include_str!("../../tests/vectors/signed_transaction_v1.json")
+        ).unwrap();
+        let sender = tx.payload.sender.clone();
+        let mut ledger = Ledger::new(70).unwrap();
+        ledger.allocate_genesis(&sender, 1_000_000).unwrap();
+        let mut chain = ChainState::from_genesis(ledger, &"00".repeat(32), 0).unwrap();
+        let block = crate::Block {
+            header: crate::BlockHeader {
+                height: 1,
+                previous_hash: chain.tip_hash().to_owned(),
+                timestamp: 1,
+                producer: "ahm1producer".to_owned(),
+            },
+            transactions: vec![tx],
+        };
+        chain.apply_block(&block).unwrap();
+        let node = NodeRuntime::new(chain, MempoolConfig::default());
+        let result = parsed(&node, r#"{"jsonrpc":"2.0","method":"ahm_blockRange","params":{"from_height":1,"limit":1},"id":9}"#);
+        assert_eq!(result["result"]["blocks"].as_array().unwrap().len(), 1);
+        assert_eq!(result["result"]["has_more"], false);
+        assert!(result["result"]["next_from_height"].is_null());
+    }
+    #[test]
     fn block_range_rejects_zero_start_height() {
         let result = parsed(&runtime(), r#"{"jsonrpc":"2.0","method":"ahm_blockRange","params":{"from_height":0,"limit":10},"id":7}"#);
         assert_eq!(result["error"]["code"], -32602);
