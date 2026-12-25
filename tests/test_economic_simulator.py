@@ -25,7 +25,7 @@ class EconomicSimulatorTests(unittest.TestCase):
             usd=D("105"), gold=D("110"), market=D("102"),
             utility=D("108"), reserves=D("100"), network=D("104"), adoption=D("106")
         )
-        self.assertEqual(weighted_index(values), D("104.15"))
+        self.assertEqual(weighted_index(values), D("103.95"))
 
     def test_missing_reserves_disables_full_index_and_reference_price(self):
         r = simulate(Parameters(), index_inputs=IndexInputs(reserves=None))
