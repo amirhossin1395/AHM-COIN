@@ -82,7 +82,7 @@ The intended responsibilities and integration boundaries for Rust, Python, TypeS
 ## Roadmap
 
 1. Define a versioned canonical block encoding, trusted genesis specification, and state-transition rules.
-2. Integrate the mempool and TCP transport into a continuously running node; add peer discovery, authenticated identities, encryption, quotas, gossip, and synchronization.
+2. Turn the in-process runtime into a continuously running node daemon; add peer discovery, authenticated identities, encryption, quotas, automatic gossip, and synchronization.
 3. Specify and test consensus, fork choice, validator rules, reorganization handling, and attack resistance.
 4. Add a real RPC server, explorer, wallet UX, mining clients, and operational monitoring.
 5. Conduct independent security, economic, legal, privacy, and Sharia reviews before any real-world launch.
