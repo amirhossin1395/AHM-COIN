@@ -2,8 +2,9 @@
 //! It deliberately does not open sockets or claim to implement network consensus.
 use crate::{
     Block, BlockError, ChainState, Mempool, MempoolConfig, MempoolError,
-    P2pMessage, SignedTransaction,
+    P2pMessage, SignedTransaction, MempoolStoreError,
 };
+use std::path::{Path, PathBuf};
 
 pub const MAX_BLOCKS_PER_BATCH: usize = 128;
 
@@ -12,6 +13,7 @@ pub enum RuntimeError {
     Mempool(MempoolError),
     Block(BlockError),
     BatchTooLarge,
+    Store(MempoolStoreError),
 }
 
 impl From<MempoolError> for RuntimeError {
@@ -20,6 +22,9 @@ impl From<MempoolError> for RuntimeError {
 impl From<BlockError> for RuntimeError {
     fn from(value: BlockError) -> Self { Self::Block(value) }
 }
+impl From<MempoolStoreError> for RuntimeError {
+    fn from(value: MempoolStoreError) -> Self { Self::Store(value) }
+}
 
 /// In-process coordinator. Network I/O is performed by PeerConnection separately;
 /// this type handles messages only after framing and JSON decoding have succeeded.
@@ -27,18 +32,47 @@ impl From<BlockError> for RuntimeError {
 pub struct NodeRuntime {
     chain: ChainState,
     mempool: Mempool,
+    mempool_path: Option<PathBuf>,
 }
 
 impl NodeRuntime {
     pub fn new(chain: ChainState, mempool_config: MempoolConfig) -> Self {
-        Self { chain, mempool: Mempool::new(mempool_config) }
+        Self { chain, mempool: Mempool::new(mempool_config), mempool_path: None }
+    }
+
+    /// Open a node runtime and restore its mempool from a validated snapshot.
+    /// A missing snapshot starts with an empty pool; any other load error is fatal.
+    pub fn open_persistent(
+        chain: ChainState,
+        mempool_config: MempoolConfig,
+        path: impl AsRef<Path>,
+    ) -> Result<Self, RuntimeError> {
+        let path = path.as_ref().to_path_buf();
+        let mempool = match std::fs::metadata(&path) {
+            Ok(_) => crate::load_mempool(&path, chain.ledger())?,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Mempool::new(mempool_config),
+            Err(error) => return Err(RuntimeError::Store(MempoolStoreError::Io(error.to_string()))),
+        };
+        let runtime = Self { chain, mempool, mempool_path: Some(path) };
+        runtime.persist_mempool()?;
+        Ok(runtime)
+    }
+
+    fn persist_mempool(&self) -> Result<(), RuntimeError> {
+        if let Some(path) = &self.mempool_path {
+            crate::save_mempool(path, &self.mempool)?;
+        }
+        Ok(())
     }
 
     pub fn chain(&self) -> &ChainState { &self.chain }
     pub fn mempool(&self) -> &Mempool { &self.mempool }
 
     pub fn submit_transaction(&mut self, tx: SignedTransaction) -> Result<(), RuntimeError> {
-        self.mempool.admit(self.chain.ledger(), tx)?;
+        let mut next_pool = self.mempool.clone();
+        next_pool.admit(self.chain.ledger(), tx)?;
+        if let Some(path) = &self.mempool_path { crate::save_mempool(path, &next_pool)?; }
+        self.mempool = next_pool;
         Ok(())
     }
 
@@ -57,6 +91,7 @@ impl NodeRuntime {
         let included = block.transactions.iter().map(|tx| tx.txid.clone()).collect::<Vec<_>>();
         let mut next_pool = self.mempool.clone();
         next_pool.reconcile(next_chain.ledger(), &included);
+        if let Some(path) = &self.mempool_path { crate::save_mempool(path, &next_pool)?; }
         self.chain = next_chain;
         self.mempool = next_pool;
         Ok(hash)
@@ -73,8 +108,13 @@ impl NodeRuntime {
             P2pMessage::Pong { .. } => Ok(None),
             P2pMessage::Transaction { transaction } => {
                 let txid = transaction.txid.clone();
-                match self.mempool.admit(self.chain.ledger(), transaction) {
-                    Ok(()) => Ok(Some(P2pMessage::TransactionAccepted { txid })),
+                let mut next_pool = self.mempool.clone();
+                match next_pool.admit(self.chain.ledger(), transaction) {
+                    Ok(()) => {
+                        if let Some(path) = &self.mempool_path { crate::save_mempool(path, &next_pool)?; }
+                        self.mempool = next_pool;
+                        Ok(Some(P2pMessage::TransactionAccepted { txid }))
+                    },
                     Err(error) => Ok(Some(P2pMessage::TransactionRejected {
                         txid,
                         reason: match error {
@@ -110,6 +150,7 @@ impl NodeRuntime {
                 }
                 let mut next_pool = self.mempool.clone();
                 next_pool.reconcile(next_chain.ledger(), &included);
+                if let Some(path) = &self.mempool_path { crate::save_mempool(path, &next_pool)?; }
                 self.chain = next_chain;
                 self.mempool = next_pool;
                 Ok(None)
