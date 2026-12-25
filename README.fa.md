@@ -55,6 +55,22 @@ python node.py verify
 python wallet_cli.py create --out wallets/my-wallet.json
 ```
 
+ساخت نود TCP آزمایشی Rust و ایجاد آرشیو زنجیره خالی:
+
+```bash
+cargo build --release --manifest-path rust/Cargo.toml
+./rust/target/release/ahmcoin-node init-chain --data ./ahmcoin-chain.json
+./rust/target/release/ahmcoin-node serve --data ./ahmcoin-chain.json --listen 127.0.0.1:30333 --node-id node-a
+```
+
+در ترمینال دیگری handshake و ping/pong همتا را آزمایش کنید:
+
+```bash
+./rust/target/release/ahmcoin-node ping --peer 127.0.0.1:30333 --node-id node-b
+```
+
+در ویندوز همین دستورها را با فایل `rust\target\release\ahmcoin-node.exe` اجرا کنید. این نود ترتیبی، بدون احراز هویت و آزمایشی است؛ فقط روی localhost اجرا شود. [راهنمای اجرای نود](documentation/fa/node-runtime.md) را ببینید.
+
 اجرای تست‌ها:
 
 ```bash
