@@ -2,7 +2,7 @@
 //! The canonical JSON format is intentionally compatible with wallet/crypto.py.
 
 use ed25519_dalek::{Signature, VerifyingKey};
-use serde_json::{Map, Number, Value};
+use serde_json::{Number, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
@@ -108,6 +108,8 @@ mod tests {
     use super::*;
     use ed25519_dalek::{Signer, SigningKey};
 
+    pub(super) fn hex_encode_for_test(bytes: &[u8]) -> String { super::hex_encode(bytes) }
+
     fn make_signed() -> SignedTransaction {
         let signing = SigningKey::from_bytes(&[7u8; 32]);
         let public = signing.verifying_key().to_bytes();
@@ -129,6 +131,60 @@ mod tests {
         };
         tx.txid = hex_encode(&Sha256::digest(canonical_txid_body(&tx).unwrap()));
         tx
+    }
+
+
+    #[test]
+    fn signed_transaction_is_verified_before_ledger_execution() {
+        use ed25519_dalek::{Signer, SigningKey};
+        use crate::signed_transaction::{address_from_public_key, SignedPayload};
+        let signing = SigningKey::from_bytes(&[9u8; 32]);
+        let public = signing.verifying_key().to_bytes();
+        let sender = address_from_public_key(&public).unwrap();
+        let recipient = "ahm1recipient".to_string();
+        let payload = SignedPayload {
+            chain_id: crate::signed_transaction::CHAIN_ID.into(),
+            sender: sender.clone(),
+            recipient: recipient.clone(),
+            amount: 40,
+            nonce: 0,
+            fee: 10,
+        };
+        // Build canonical JSON with the same sorted-key format as the wallet.
+        let mut fields = BTreeMap::<String, serde_json::Value>::new();
+        fields.insert("chain_id".into(), serde_json::Value::String(payload.chain_id.clone()));
+        fields.insert("sender".into(), serde_json::Value::String(payload.sender.clone()));
+        fields.insert("recipient".into(), serde_json::Value::String(payload.recipient.clone()));
+        fields.insert("amount".into(), serde_json::Value::Number(payload.amount.into()));
+        fields.insert("nonce".into(), serde_json::Value::Number(payload.nonce.into()));
+        fields.insert("fee".into(), serde_json::Value::Number(payload.fee.into()));
+        let message = serde_json::to_vec(&fields).unwrap();
+        let signature = signing.sign(&message);
+        let mut tx = SignedTransaction {
+            payload,
+            public_key: crate::signed_transaction::tests::hex_encode_for_test(&public),
+            signature: crate::signed_transaction::tests::hex_encode_for_test(&signature.to_bytes()),
+            txid: String::new(),
+        };
+        let mut body = BTreeMap::<String, serde_json::Value>::new();
+        body.insert("payload".into(), serde_json::to_value(&tx.payload).unwrap());
+        body.insert("public_key".into(), serde_json::Value::String(tx.public_key.clone()));
+        body.insert("signature".into(), serde_json::Value::String(tx.signature.clone()));
+        tx.txid = format!("{:x}", sha2::Sha256::digest(serde_json::to_vec(&body).unwrap()));
+
+        let miner = "ahm1miner";
+        let mut ledger = Ledger::new(70).unwrap();
+        ledger.allocate_genesis(&sender, 100).unwrap();
+        ledger.apply_signed_transaction(&tx, miner).unwrap();
+        assert_eq!(ledger.account(&sender).balance, 50);
+        assert_eq!(ledger.account(&sender).nonce, 1);
+        assert_eq!(ledger.account(&recipient).balance, 40);
+        assert_eq!(ledger.account(miner).balance, 7);
+        assert_eq!(ledger.treasury_balance(), 3);
+
+        let before = ledger.clone();
+        assert_eq!(ledger.apply_signed_transaction(&tx, miner), Err(StateError::DuplicateTransaction));
+        assert_eq!(ledger, before);
     }
 
     #[test]
