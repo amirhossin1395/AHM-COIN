@@ -47,4 +47,4 @@ AHMCOIN is a blockchain research and prototyping project. Documentation distingu
 
 وجود یک سند به معنی پیاده‌سازی قابلیت نیست. اجرای دفترکل و بلاک در Rust محلی است؛ ممپول و انتقال TCP نیز نمونه‌های آزمایشی جداگانه‌اند و هنوز در یک نود کامل و پیوسته ادغام نشده‌اند. هیچ شبکه اصلی، ذخیره واقعی، اوراکل قیمت زنده یا تأییدیه امنیتی/شرعی از این اسناد نتیجه نمی‌شود.
 
-A document does not prove a feature is implemented. The current chain is a local single-process prototype; account state is not yet integrated into block execution. These documents do not establish a mainnet, real reserves, live price oracle, or security/Sharia certification.
+A document does not prove a feature is implemented. Rust now has an in-process runtime joining local block execution, the mempool, and decoded P2P messages, but it is not a continuously running network node. The TCP handshake does not authenticate peer identities, and there is no production consensus, mainnet, real reserves, live price oracle, or security/Sharia certification.
