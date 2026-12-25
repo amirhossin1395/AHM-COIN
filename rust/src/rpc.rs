@@ -4,7 +4,7 @@ use crate::NodeRuntime;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream};
+use std::net::{TcpListener, TcpStream};
 use std::time::Duration;
 
 const MAX_HEADER_BYTES: usize = 16 * 1024;
@@ -118,7 +118,7 @@ pub fn handle_request(runtime: &NodeRuntime, body: &[u8]) -> Vec<u8> {
     })
 }
 
-fn read_http_body(stream: TcpStream) -> Result<(TcpStream, Vec<u8>), &'static str> {
+fn read_http_body(stream: &mut TcpStream) -> Result<Vec<u8>, &'static str> {
     stream.set_read_timeout(Some(IO_TIMEOUT)).map_err(|_| "timeout setup failed")?;
     stream.set_write_timeout(Some(IO_TIMEOUT)).map_err(|_| "timeout setup failed")?;
     let mut reader = BufReader::new(stream);
@@ -151,7 +151,7 @@ fn read_http_body(stream: TcpStream) -> Result<(TcpStream, Vec<u8>), &'static st
     if length > MAX_BODY_BYTES { return Err("request body too large"); }
     let mut body = vec![0u8; length];
     reader.read_exact(&mut body).map_err(|_| "incomplete request body")?;
-    Ok((reader.into_inner(), body))
+    Ok(body)
 }
 
 fn write_http_response(stream: &mut TcpStream, body: &[u8]) -> std::io::Result<()> {
@@ -181,7 +181,8 @@ pub fn serve(listener: TcpListener, runtime: NodeRuntime) -> Result<(), String> 
                 continue;
             }
         };
-        let (mut stream, body) = match read_http_body(stream) {
+        let mut stream = stream;
+        let request_body = match read_http_body(&mut stream) {
             Ok(value) => value,
             Err(message) => {
                 let body = serde_json::to_vec(&failure(Value::Null, -32600, message)).unwrap();
@@ -190,7 +191,7 @@ pub fn serve(listener: TcpListener, runtime: NodeRuntime) -> Result<(), String> 
                 continue;
             }
         };
-        let body = handle_request(&runtime, &body);
+        let body = handle_request(&runtime, &request_body);
         if let Err(error) = write_http_response(&mut stream, &body) {
             eprintln!("RPC response write error: {error}");
         }
