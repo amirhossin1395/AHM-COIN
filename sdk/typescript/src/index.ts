@@ -3,6 +3,8 @@ export type JsonValue =
   | JsonValue[]
   | { [key: string]: JsonValue };
 
+export type JsonRpcId = string | number | null;
+
 export interface JsonRpcRequest<TParams extends JsonValue = JsonValue> {
   jsonrpc: "2.0";
   id: string | number;
@@ -12,13 +14,13 @@ export interface JsonRpcRequest<TParams extends JsonValue = JsonValue> {
 
 export interface JsonRpcSuccess<TResult = JsonValue> {
   jsonrpc: "2.0";
-  id: string | number;
+  id: JsonRpcId;
   result: TResult;
 }
 
 export interface JsonRpcFailure {
   jsonrpc: "2.0";
-  id: string | number;
+  id: JsonRpcId;
   error: { code: number; message: string; data?: JsonValue };
 }
 
@@ -26,28 +28,51 @@ export type JsonRpcResponse<TResult = JsonValue> =
   | JsonRpcSuccess<TResult>
   | JsonRpcFailure;
 
-export interface NodeInfo {
+export interface ChainStatus {
   chain_id: string;
-  software_version: string;
   height: number;
-  best_block_hash: string;
-  syncing: boolean;
+  tip_hash: string;
+  accounts: number;
+  treasury_balance: string;
+  producer_fee_percent: number;
+  mempool_size: number;
 }
 
 export interface AccountInfo {
   address: string;
-  balance_atomic: string;
+  balance: string;
   nonce: number;
 }
 
+export interface BlockRange {
+  blocks: JsonValue[];
+  has_more: boolean;
+  next_from_height: number | null;
+}
+
+export interface MempoolStatus {
+  size: number;
+  transaction_ids: string[];
+}
+
 export class AhmcoinRpcError extends Error {
-  constructor(public readonly code: number, message: string, public readonly data?: JsonValue) {
+  constructor(
+    public readonly code: number,
+    message: string,
+    public readonly data?: JsonValue,
+  ) {
     super(message);
     this.name = "AhmcoinRpcError";
   }
 }
 
-/** Minimal typed JSON-RPC client. It expects a separately running node RPC endpoint. */
+/**
+ * Typed client for the current experimental, read-only AHMCOIN JSON-RPC API.
+ *
+ * The node binds RPC to loopback and rejects browser Origin headers. Use this
+ * client from a trusted local Node.js process or desktop application, not from
+ * a browser page or an internet-facing service.
+ */
 export class AhmcoinClient {
   private nextId = 1;
 
@@ -59,15 +84,27 @@ export class AhmcoinClient {
     if (url.protocol !== "http:" && url.protocol !== "https:") {
       throw new TypeError("RPC endpoint must use HTTP or HTTPS");
     }
+    const hostname = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+    if (
+      hostname !== "localhost"
+      && hostname !== "127.0.0.1"
+      && hostname !== "::1"
+    ) {
+      throw new TypeError("AHMCOIN RPC endpoint must be a loopback host");
+    }
+    if (url.username || url.password) {
+      throw new TypeError("RPC endpoint must not contain credentials");
+    }
   }
 
   private async call<TResult>(
     method: string,
     params: JsonValue = {},
   ): Promise<TResult> {
+    const id = this.nextId++;
     const request: JsonRpcRequest = {
       jsonrpc: "2.0",
-      id: this.nextId++,
+      id,
       method,
       params,
     };
@@ -75,27 +112,85 @@ export class AhmcoinClient {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(request),
+      cache: "no-store",
+      redirect: "error",
     });
     if (!response.ok) {
       throw new Error(`AHMCOIN RPC HTTP error: ${response.status}`);
     }
-    const payload = await response.json() as JsonRpcResponse<TResult>;
-    if ("error" in payload) {
-      throw new AhmcoinRpcError(payload.error.code, payload.error.message, payload.error.data);
+
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch {
+      throw new Error("AHMCOIN RPC returned invalid JSON");
     }
-    return payload.result;
+    if (
+      typeof payload !== "object"
+      || payload === null
+      || !("jsonrpc" in payload)
+      || payload.jsonrpc !== "2.0"
+      || !("id" in payload)
+      || payload.id !== id
+    ) {
+      throw new Error("AHMCOIN RPC returned an invalid or mismatched response");
+    }
+    if ("error" in payload) {
+      const error = payload.error;
+      if (
+        typeof error !== "object"
+        || error === null
+        || !("code" in error)
+        || typeof error.code !== "number"
+        || !("message" in error)
+        || typeof error.message !== "string"
+      ) {
+        throw new Error("AHMCOIN RPC returned a malformed error");
+      }
+      throw new AhmcoinRpcError(
+        error.code,
+        error.message,
+        "data" in error ? error.data as JsonValue : undefined,
+      );
+    }
+    if (!("result" in payload)) {
+      throw new Error("AHMCOIN RPC response has no result");
+    }
+    return payload.result as TResult;
   }
 
-  getNodeInfo(): Promise<NodeInfo> {
-    return this.call<NodeInfo>("ahm_getNodeInfo");
+  getChainStatus(): Promise<ChainStatus> {
+    return this.call<ChainStatus>("ahm_chainStatus");
+  }
+
+  getBlockByHeight(height: number): Promise<JsonValue> {
+    if (!Number.isSafeInteger(height) || height < 1) {
+      throw new RangeError("Block height must be a positive safe integer");
+    }
+    return this.call<JsonValue>("ahm_blockByHeight", { height });
+  }
+
+  getBlockRange(fromHeight: number, limit = 64): Promise<BlockRange> {
+    if (!Number.isSafeInteger(fromHeight) || fromHeight < 1) {
+      throw new RangeError("Starting block height must be a positive safe integer");
+    }
+    if (!Number.isInteger(limit) || limit < 1 || limit > 128) {
+      throw new RangeError("Block range limit must be between 1 and 128");
+    }
+    return this.call<BlockRange>("ahm_blockRange", {
+      from_height: fromHeight,
+      limit,
+    });
   }
 
   getAccount(address: string): Promise<AccountInfo> {
-    if (!address.startsWith("ahm1")) throw new TypeError("Invalid AHMCOIN address prefix");
-    return this.call<AccountInfo>("ahm_getAccount", { address });
+    if (!/^ahm1[\x21-\x7e]{1,124}$/.test(address)) {
+      throw new TypeError("Invalid AHMCOIN address format");
+    }
+    return this.call<AccountInfo>("ahm_account", { address });
   }
 
-  getBlock(heightOrHash: number | string): Promise<JsonValue> {
-    return this.call<JsonValue>("ahm_getBlock", { block: heightOrHash });
+  getMempoolStatus(): Promise<MempoolStatus> {
+    return this.call<MempoolStatus>("ahm_mempoolStatus");
   }
 }
