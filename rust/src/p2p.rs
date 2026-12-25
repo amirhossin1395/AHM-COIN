@@ -184,6 +184,21 @@ mod tests {
     }
 
     #[test]
+    fn transaction_acknowledgements_roundtrip_over_the_wire() {
+        for message in [
+            P2pMessage::TransactionAccepted { txid: "abc123".into() },
+            P2pMessage::TransactionRejected {
+                txid: "def456".into(),
+                reason: "invalid_signature".into(),
+            },
+        ] {
+            let mut bytes = Vec::new();
+            write_frame(&mut bytes, &message, 1024).unwrap();
+            assert_eq!(read_frame(&mut Cursor::new(bytes), 1024), Ok(message));
+        }
+    }
+
+    #[test]
     fn rejects_zero_length_and_oversized_frames_before_allocation() {
         assert_eq!(read_frame(&mut Cursor::new(vec![0, 0, 0, 0]), 1024), Err(P2pError::InvalidFrame));
         assert_eq!(read_frame(&mut Cursor::new(vec![0, 0, 4, 1]), 1024), Err(P2pError::FrameTooLarge));
