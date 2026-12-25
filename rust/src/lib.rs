@@ -5,6 +5,9 @@
 
 use std::collections::BTreeMap;
 
+pub mod signed_transaction;
+pub use signed_transaction::{verify_signed_transaction, SignedTransaction, TransactionError};
+
 pub type Amount = u128;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,6 +80,24 @@ impl Ledger {
     }
 
     pub fn treasury_balance(&self) -> Amount { self.treasury_balance }
+
+    /// Verify a wallet-signed transaction before applying its state transition.
+    pub fn apply_signed_transaction(
+        &mut self,
+        tx: &SignedTransaction,
+        producer_address: &str,
+    ) -> Result<FeeSplit, StateError> {
+        verify_signed_transaction(tx).map_err(|_| StateError::InvalidAddress)?;
+        let transfer = Transfer {
+            tx_id: tx.txid.clone(),
+            sender: tx.payload.sender.clone(),
+            recipient: tx.payload.recipient.clone(),
+            amount: tx.payload.amount,
+            fee: tx.payload.fee,
+            nonce: tx.payload.nonce,
+        };
+        self.apply_transfer(&transfer, producer_address)
+    }
 
     pub fn apply_transfer(&mut self, tx: &Transfer, producer_address: &str) -> Result<FeeSplit, StateError> {
         validate_address(&tx.sender)?;
