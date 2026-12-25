@@ -20,6 +20,7 @@ fn usage() {
     eprintln!("  ahmcoin-node init-chain --data <chain-archive.json>");
     eprintln!("  ahmcoin-node serve --data <chain-archive.json> --listen <127.0.0.1:30333> [--node-id <id>] [--max-peers <1..1024>] [--allow-peer <id> ...]");
     eprintln!("  ahmcoin-node ping --peer <127.0.0.1:30333> [--node-id <id>]");
+    eprintln!("  ahmcoin-node sync --data <chain-archive.json> --peer <127.0.0.1:30333> [--node-id <id>]");
     eprintln!("The TCP prototype uses bounded worker threads but still has unauthenticated claimed peer IDs. Keep it on localhost or a trusted private network.");
     eprintln!("This is not a production full node, public mainnet client, or consensus implementation.");
 }
@@ -155,6 +156,49 @@ fn serve(
     }
 }
 
+
+fn sync_from_peer(
+    runtime: &mut NodeRuntime,
+    peer_address: SocketAddr,
+    node_id: &str,
+    archive_path: &Path,
+) -> Result<usize, String> {
+    const PAGE_SIZE: u32 = 128;
+    const MAX_PAGES_PER_RUN: usize = 10_000;
+    let mut total = 0usize;
+
+    for _ in 0..MAX_PAGES_PER_RUN {
+        let start_height = runtime.chain().height().checked_add(1)
+            .ok_or_else(|| "local chain height overflow".to_string())?;
+        let mut peer = PeerConnection::connect(peer_address, &Handshake::local(node_id))
+            .map_err(|e| format!("trusted peer connection failed: {e:?}"))?;
+        peer.send(&P2pMessage::RequestBlocks { start_height, max_count: PAGE_SIZE })
+            .map_err(|e| format!("cannot request blocks: {e:?}"))?;
+        let response = peer.receive()
+            .map_err(|e| format!("cannot receive block page: {e:?}"))?;
+        let blocks = match response {
+            P2pMessage::BlockBatch { blocks } => blocks,
+            other => return Err(format!("unexpected sync response: {other:?}")),
+        };
+        if blocks.is_empty() {
+            return Ok(total);
+        }
+        if blocks.len() > PAGE_SIZE as usize {
+            return Err("peer returned an oversized block page".into());
+        }
+        let count = blocks.len();
+        runtime.handle_message(P2pMessage::BlockBatch { blocks })
+            .map_err(|e| format!("received block page failed local validation: {e:?}"))?;
+        runtime.chain().save_to_path(archive_path)
+            .map_err(|e| format!("cannot persist synchronized chain: {e:?}"))?;
+        total = total.checked_add(count).ok_or_else(|| "sync block count overflow".to_string())?;
+        if count < PAGE_SIZE as usize {
+            return Ok(total);
+        }
+    }
+    Err("sync stopped at the per-run page safety limit; run it again to continue".into())
+}
+
 fn run() -> Result<(), String> {
     let args: Vec<String> = env::args().skip(1).collect();
     let Some(command) = args.first().map(String::as_str) else {
@@ -254,6 +298,28 @@ fn run() -> Result<(), String> {
                 .map_err(|e| format!("cannot restore persistent mempool: {e:?}"))?;
             eprintln!("Persistent mempool snapshot: {}", mempool_path.display());
             serve(listener, runtime, Path::new(&data), &node_id, max_peers, allowlist)?;
+        }
+        "sync" => {
+            let data = value(&args, "--data")?;
+            let peer_address = value(&args, "--peer")?.parse::<SocketAddr>()
+                .map_err(|e| format!("invalid peer address: {e}"))?;
+            let node_id = if args.iter().any(|v| v == "--node-id") {
+                value(&args, "--node-id")?
+            } else {
+                "ahmcoin-sync-client".to_owned()
+            };
+            let chain = ChainState::load_from_path(&data)
+                .map_err(|e| format!("cannot load local chain archive: {e:?}"))?;
+            let mempool_path = PathBuf::from(format!("{data}.mempool.json"));
+            let mut runtime = NodeRuntime::open_persistent(chain, MempoolConfig::default(), &mempool_path)
+                .map_err(|e| format!("cannot restore local mempool: {e:?}"))?;
+            let before = runtime.chain().height();
+            let downloaded = sync_from_peer(&mut runtime, peer_address, &node_id, Path::new(&data))?;
+            println!("Trusted-peer sync completed.");
+            println!("Starting height: {before}");
+            println!("Current height: {}", runtime.chain().height());
+            println!("Blocks downloaded: {downloaded}");
+            println!("Peer identity is not cryptographically authenticated; use only a trusted peer.");
         }
         "ping" => {
             let peer_address = value(&args, "--peer")?.parse::<SocketAddr>()
