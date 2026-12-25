@@ -17,7 +17,7 @@ The verifier checks:
 
 ## Canonical encoding
 
-Object keys are sorted lexicographically, separators are compact (no spaces), and strings are UTF-8. The payload fields are `amount`, `chain_id`, `fee`, `nonce`, `recipient`, and `sender`; JSON serialization sorts them. The transaction-ID object keys are `payload`, `public_key`, and `signature`.
+Object keys are emitted in lexicographic field order, separators are compact (no spaces), and strings are UTF-8. The payload fields are `amount`, `chain_id`, `fee`, `nonce`, `recipient`, and `sender`. The transaction-ID object keys are `payload`, `public_key`, and `signature`. Address strings are restricted to bounded ASCII and public-key/signature hex must be lowercase, preventing alternate textual encodings of the same key or signature.
 
 This format is intended to match `wallet/crypto.py` and `wallet/transactions.py`. Any change to field names, number encoding, Unicode handling, or canonicalization requires cross-language test vectors and a versioned protocol change.
 
