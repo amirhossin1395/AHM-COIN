@@ -69,7 +69,7 @@ cargo build --release --manifest-path rust/Cargo.toml
 ./rust/target/release/ahmcoin-node ping --peer 127.0.0.1:30333 --node-id node-b
 ```
 
-در ویندوز همین دستورها را با فایل `rust\target\release\ahmcoin-node.exe` اجرا کنید. این نود ترتیبی، بدون احراز هویت و آزمایشی است؛ فقط روی localhost اجرا شود. [راهنمای اجرای نود](documentation/fa/node-runtime.md) را ببینید.
+در ویندوز همین دستورها را با فایل `rust\target\release\ahmcoin-node.exe` اجرا کنید. این نود از workerهای هم‌زمان با سقف مشخص استفاده می‌کند، اما همچنان بدون احراز هویت و آزمایشی است؛ فقط روی localhost اجرا شود. [راهنمای اجرای نود](documentation/fa/node-runtime.md) را ببینید.
 
 اجرای تست‌ها:
 
