@@ -1,6 +1,6 @@
 # Rust Block-History Archive and Replay
 
-**Status:** implemented as a local experimental persistence feature; CI verification pending.  
+**Status:** local experimental persistence feature; Rust tests pass in CI.  
 **Copyright:** C-2026
 
 ## What is stored
