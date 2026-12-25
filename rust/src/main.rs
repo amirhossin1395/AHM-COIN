@@ -7,7 +7,9 @@ use std::env;
 use std::fs;
 use std::collections::HashSet;
 use std::net::{SocketAddr, TcpListener};
+use std::net::TcpStream;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
@@ -116,52 +118,61 @@ fn serve(
     eprintln!("AHMCOIN experimental node listening on {}", listener.local_addr().map_err(|e| e.to_string())?);
     eprintln!("Chain ID: {}", ahmcoin_core::signed_transaction::CHAIN_ID);
     eprintln!("Node ID: {node_id}");
-    eprintln!("Bounded concurrent TCP mode; max peers: {max_peers}; one message per connection; persistent mempool enabled.");
+    eprintln!("Bounded TCP workers (handshake + message); maximum concurrent connections: {max_peers}; one message per connection.");
     eprintln!("Peer IDs are unauthenticated claims. No TLS/Noise, peer discovery, or consensus.");
 
+    // Count pending handshakes and established peers together. This prevents
+    // slow handshakes from blocking accept() and prevents unbounded thread growth.
+    let active_connections = Arc::new(AtomicUsize::new(0));
+
     loop {
-        let peer = match PeerConnection::accept(&listener, &Handshake::local(node_id)) {
-            Ok(peer) => peer,
+        let (stream, address) = match listener.accept() {
+            Ok(connection) => connection,
             Err(error) => {
-                eprintln!("Rejected TCP peer handshake: {error:?}");
+                eprintln!("TCP accept failed: {error}");
                 continue;
             }
         };
-        let peer_id = peer.remote.node_id.clone();
-        let address = match peer.peer_addr() {
-            Ok(address) => address,
-            Err(error) => {
-                eprintln!("Cannot read peer address: {error:?}");
-                continue;
-            }
-        };
-        let admission = manager.lock()
-            .map_err(|_| "peer manager lock poisoned".to_string())?
-            .register(&peer.remote, address);
-        if let Err(error) = admission {
-            eprintln!("Rejected peer {peer_id}: {error:?}");
+
+        let reserved = active_connections.fetch_update(
+            Ordering::AcqRel,
+            Ordering::Acquire,
+            |active| (active < max_peers).then_some(active + 1),
+        );
+        if reserved.is_err() {
+            eprintln!("Rejected connection from {address}: connection worker limit reached");
+            drop(stream);
             continue;
         }
 
         let worker_runtime = Arc::clone(&runtime);
         let worker_manager = Arc::clone(&manager);
         let worker_archive = archive_path.to_path_buf();
-        let worker_peer_id = peer_id.clone();
+        let worker_counter = Arc::clone(&active_connections);
+        let worker_node_id = node_id.to_owned();
         let spawned = thread::Builder::new()
-            .name(format!("ahm-peer-{peer_id}"))
+            .name(format!("ahm-conn-{}", address.port()))
             .spawn(move || {
-                if let Err(error) = serve_peer(peer, worker_runtime, worker_archive) {
-                    eprintln!("Peer {worker_peer_id} failed: {error}");
+                let result = (|| -> Result<(), String> {
+                    let peer = PeerConnection::from_stream(
+                        stream,
+                        &Handshake::local(worker_node_id),
+                    ).map_err(|error| format!("peer handshake failed: {error:?}"))?;
+                    let peer_id = peer.remote.node_id.clone();
+                    worker_manager.lock()
+                        .map_err(|_| "peer manager lock poisoned".to_string())?
+                        .register(&peer.remote, address)
+                        .map_err(|error| format!("peer {peer_id} rejected: {error:?}"))?;
+                    serve_peer(peer, worker_runtime, worker_archive)
+                })();
+                if let Err(error) = result {
+                    eprintln!("Connection from {address} closed: {error}");
                 }
-                if let Ok(mut peers) = worker_manager.lock() {
-                    peers.unregister(&worker_peer_id);
-                }
+                worker_counter.fetch_sub(1, Ordering::AcqRel);
             });
         if let Err(error) = spawned {
-            if let Ok(mut peers) = manager.lock() {
-                peers.unregister(&peer_id);
-            }
-            eprintln!("Could not start peer worker: {error}");
+            active_connections.fetch_sub(1, Ordering::AcqRel);
+            eprintln!("Could not start connection worker for {address}: {error}");
         }
     }
 }
