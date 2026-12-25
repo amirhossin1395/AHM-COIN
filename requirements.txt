@@ -1,0 +1,2 @@
+# Runtime dependency for encrypted Ed25519 wallet prototype.
+cryptography>=42.0,<47.0
