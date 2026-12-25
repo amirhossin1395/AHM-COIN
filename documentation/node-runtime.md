@@ -14,6 +14,7 @@ The `NodeRuntime` type connects three existing Rust prototypes:
 Supported operations:
 
 - Submit an Ed25519-signed transaction into the mempool.
+- Return an explicit `TransactionAccepted` acknowledgement or a stable `TransactionRejected` reason code (`duplicate`, `mempool_full`, `transaction_too_large`, `invalid_signature`, or `state_rejected`).
 - Select candidate transactions using the mempool's local policy.
 - Apply one block and reconcile transactions included in that block.
 - Answer ping messages with pong.
@@ -47,7 +48,7 @@ The CLI now exposes `init-chain`, `serve`, and `ping`. The serve loop accepts on
 The CLI can run a basic TCP daemon, but this remains a minimal experimental node prototype. It does not provide:
 
 - Peer discovery, authenticated peer identities, TLS/Noise encryption, connection quotas, or peer reputation.
-- Automatic transaction gossip, persistent peer sessions, or automatic block synchronization loops.
+- Automatic transaction gossip, persistent peer sessions, or automatic block synchronization loops. Transaction submission now returns a per-message acknowledgement, but there is still no automatic retry or gossip layer.
 - Fork choice, chain reorganization, consensus, validator election, or production mining.
 - Persistent mempool recovery or a database-backed chain store. The chain history is saved as a checksummed JSON archive.
 - RPC server, wallet, explorer, or production genesis management.
