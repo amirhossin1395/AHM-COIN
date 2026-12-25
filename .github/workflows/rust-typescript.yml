@@ -41,6 +41,9 @@ jobs:
       - name: Build SDK
         working-directory: sdk/typescript
         run: npm run build
+      - name: Run SDK tests
+        working-directory: sdk/typescript
+        run: npm test
 
   ahmdev-tooling:
     name: AHMDev bilingual tooling checks
