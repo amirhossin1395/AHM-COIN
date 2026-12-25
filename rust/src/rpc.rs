@@ -182,7 +182,9 @@ fn read_http_body(stream: &mut TcpStream) -> Result<Vec<u8>, &'static str> {
 
     let mut header_bytes = request_line.len();
     let mut content_length = None;
+    let mut content_type_seen = false;
     let mut content_type_ok = false;
+    let mut host_seen = false;
     let mut host_ok = false;
     let mut origin_seen = false;
     loop {
@@ -191,6 +193,7 @@ fn read_http_body(stream: &mut TcpStream) -> Result<Vec<u8>, &'static str> {
             .ok_or("incomplete headers")?;
         header_bytes = header_bytes.saturating_add(line.len());
         if line == b"\r\n" || line == b"\n" { break; }
+        if !line.is_ascii() { return Err("headers must be valid ASCII"); }
         let line = std::str::from_utf8(&line).map_err(|_| "headers must be valid ASCII")?;
         let (name, value) = line.split_once(':').ok_or("malformed header")?;
         let value = value.trim();
@@ -198,11 +201,13 @@ fn read_http_body(stream: &mut TcpStream) -> Result<Vec<u8>, &'static str> {
             if content_length.is_some() { return Err("duplicate content length"); }
             content_length = Some(value.parse::<usize>().map_err(|_| "invalid content length")?);
         } else if name.eq_ignore_ascii_case("content-type") {
-            if content_type_ok { return Err("duplicate content type"); }
+            if content_type_seen { return Err("duplicate content type"); }
+            content_type_seen = true;
             let media_type = value.split(';').next().unwrap_or("").trim();
             content_type_ok = media_type.eq_ignore_ascii_case("application/json");
         } else if name.eq_ignore_ascii_case("host") {
-            if host_ok { return Err("duplicate host header"); }
+            if host_seen { return Err("duplicate host header"); }
+            host_seen = true;
             host_ok = value.eq_ignore_ascii_case(&expected_host_v4)
                 || value.eq_ignore_ascii_case(&expected_host_v6)
                 || value.eq_ignore_ascii_case(&format!("localhost:{port}"));
@@ -303,6 +308,77 @@ mod tests {
         let mut body = [0u8; 4];
         reader.read_exact(&mut body).unwrap();
         assert_eq!(&body, b"BODY");
+    }
+
+    fn http_request(raw: &str) -> Result<Vec<u8>, &'static str> {
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let mut client = TcpStream::connect(address).unwrap();
+        let (mut server, _) = listener.accept().unwrap();
+        client.write_all(raw.as_bytes()).unwrap();
+        drop(client);
+        read_http_body(&mut server)
+    }
+
+    #[test]
+    fn http_parser_accepts_only_expected_local_json_request() {
+        let body = r#"{"jsonrpc":"2.0","method":"ahm_chainStatus","id":1}"#;
+        let request = format!(
+            "POST / HTTP/1.1\r\nHost: 127.0.0.1:{{port}}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\n\r\n{}",
+            body.len(), body
+        );
+        // Resolve the ephemeral listener port without weakening the Host check.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let mut client = TcpStream::connect(address).unwrap();
+        let (mut server, _) = listener.accept().unwrap();
+        let request = request.replace("{port}", &address.port().to_string());
+        client.write_all(request.as_bytes()).unwrap();
+        drop(client);
+        assert_eq!(read_http_body(&mut server).unwrap(), body.as_bytes());
+    }
+
+    #[test]
+    fn http_parser_rejects_browser_origin_and_wrong_content_type() {
+        let body = "{}";
+        let base = |headers: &str| format!(
+            "POST / HTTP/1.1\r\nHost: 127.0.0.1:{{port}}\r\nContent-Length: 2\r\n{headers}\r\n{}",
+            body
+        );
+        for headers in [
+            "Content-Type: text/plain\r\n",
+            "Content-Type: application/json\r\nOrigin: https://attacker.example\r\n",
+        ] {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let mut client = TcpStream::connect(address).unwrap();
+            let (mut server, _) = listener.accept().unwrap();
+            let request = base(headers).replace("{port}", &address.port().to_string());
+            client.write_all(request.as_bytes()).unwrap();
+            drop(client);
+            assert!(read_http_body(&mut server).is_err());
+        }
+    }
+
+    #[test]
+    fn http_parser_rejects_host_mismatch_and_duplicate_security_headers() {
+        for headers in [
+            "Host: attacker.example\r\nContent-Type: application/json\r\n",
+            "Host: 127.0.0.1:{port}\r\nHost: localhost:{port}\r\nContent-Type: application/json\r\n",
+            "Host: 127.0.0.1:{port}\r\nContent-Type: text/plain\r\nContent-Type: application/json\r\n",
+        ] {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let mut client = TcpStream::connect(address).unwrap();
+            let (mut server, _) = listener.accept().unwrap();
+            let request = format!(
+                "POST / HTTP/1.1\r\n{headers}Content-Length: 2\r\n\r\n{{}}"
+            ).replace("{port}", &address.port().to_string());
+            client.write_all(request.as_bytes()).unwrap();
+            drop(client);
+            assert!(read_http_body(&mut server).is_err());
+        }
     }
 
     #[test]
