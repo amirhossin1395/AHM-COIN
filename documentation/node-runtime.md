@@ -41,7 +41,7 @@ A production genesis process must supply a reviewed, independently trusted alloc
 
 The runtime stages a cloned chain and mempool before committing block or batch changes. Every block still passes through `ChainState::apply_block`, which checks height, parent, timestamp, producer address, signatures, nonce, balances, and duplicate transactions through the canonical Rust state transition path.
 
-The CLI now exposes `init-chain`, `serve`, and `ping`. The serve loop accepts one peer at a time, reads one bounded message per connection, dispatches it to `NodeRuntime`, and persists accepted block batches to the chain archive before committing the staged runtime.
+The CLI now exposes `init-chain`, `serve`, and `ping`. The accept loop performs the peer handshake sequentially, then hands admitted peers to bounded worker threads. Each worker reads one bounded message per connection and dispatches it to `NodeRuntime`. The `serve` CLI restores the mempool sidecar at startup and persists accepted mempool changes. Accepted block batches are written to the chain archive. The chain archive and mempool sidecar are separate files, so cross-file crash atomicity is not guaranteed.
 
 ## Boundaries
 
