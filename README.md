@@ -55,6 +55,22 @@ Create an encrypted prototype wallet:
 python wallet_cli.py create --out wallets/my-wallet.json
 ```
 
+Build the experimental Rust TCP node and initialize an empty chain archive:
+
+```bash
+cargo build --release --manifest-path rust/Cargo.toml
+./rust/target/release/ahmcoin-node init-chain --data ./ahmcoin-chain.json
+./rust/target/release/ahmcoin-node serve --data ./ahmcoin-chain.json --listen 127.0.0.1:30333 --node-id node-a
+```
+
+In another terminal, test a local peer handshake and ping/pong:
+
+```bash
+./rust/target/release/ahmcoin-node ping --peer 127.0.0.1:30333 --node-id node-b
+```
+
+On Windows, run `rust\target\release\ahmcoin-node.exe` with the same arguments. The daemon is sequential, unauthenticated, and experimental; keep it on localhost. See [the node runtime guide](documentation/node-runtime.md).
+
 Run tests:
 
 ```bash
