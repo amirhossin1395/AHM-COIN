@@ -1,0 +1,12 @@
+[package]
+name = "ahmcoin-core"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Experimental deterministic state primitives for AHMCOIN"
+
+[lib]
+name = "ahmcoin_core"
+path = "src/lib.rs"
+
+[dependencies]
