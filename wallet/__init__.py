@@ -1,0 +1,1 @@
+"""AHMCOIN wallet package."""
