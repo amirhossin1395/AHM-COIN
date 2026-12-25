@@ -222,8 +222,8 @@ mod tests {
         let mut ledger = funded(&low);
         ledger.allocate_genesis(&other.payload.sender, 10_000).unwrap();
         let mut pool = Mempool::default();
-        pool.admit(&ledger, high.clone()).unwrap();
         pool.admit(&ledger, low.clone()).unwrap();
+        pool.admit(&ledger, high.clone()).unwrap();
         pool.admit(&ledger, other.clone()).unwrap();
         let selected = pool.select_for_block(&ledger, 3, 100_000);
         assert_eq!(selected.len(), 3);
