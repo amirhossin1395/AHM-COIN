@@ -23,6 +23,6 @@ A stable golden vector is checked in tests: the example block hashes to `65ff105
 
 ## Current limitations
 
-This is **block execution, not blockchain consensus**. It does not implement proof-of-work validation, difficulty adjustment, validator selection, fork choice, peer-to-peer networking, block persistence/replay, mempool selection, block rewards, or network synchronization. The genesis hash and initial ledger are supplied by the caller; no public genesis allocation or faucet is defined. The current block hash encoding uses deterministic struct serialization within this Rust implementation; a versioned cross-language canonical block encoding still needs a formal specification and golden test vectors.
+This is **block execution, not blockchain consensus**. It does not implement proof-of-work validation, difficulty adjustment, validator selection, fork choice, block rewards, or automatic network synchronization. TCP transport, mempool, local block-history archive, and an in-process message runtime exist as separate experimental layers. The genesis hash and initial ledger are supplied by the caller; no public genesis allocation or faucet is defined. The current canonical transaction body uses the specified Rust field order; independent implementations in other languages still need matching golden vectors and conformance tests.
 
 No real-value use is safe or supported.
