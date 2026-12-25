@@ -322,7 +322,7 @@ mod tests {
         let mut b = block(tx.clone(), "AA".repeat(32), 1, 101);
         assert_eq!(block_hash(&b), Err(BlockError::InvalidBlockHash));
         b = block(tx, "00".repeat(32), 1, 101);
-        b.header.producer = "ahm1bad\\nproducer".into();
+        b.header.producer = "ahm1é".into();
         assert_eq!(block_hash(&b), Err(BlockError::State(StateError::InvalidAddress)));
     }
 
