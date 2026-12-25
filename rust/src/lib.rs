@@ -4,10 +4,11 @@
 //! or production-ready ledger.
 
 use std::collections::BTreeMap;
-use std::fs::{self, File, OpenOptions};
-use std::io::{Read, Write};
+use std::fs::File;
+use std::io::Read;
 use std::path::Path;
 
+pub mod atomic_file;
 pub mod block;
 pub mod mempool;
 pub mod mempool_store;
@@ -108,11 +109,6 @@ impl Ledger {
     pub fn save_to_path(&self, path: impl AsRef<Path>) -> Result<(), StateError> {
         self.validate_internal_state()?;
         let path = path.as_ref();
-        if let Some(parent) = path.parent() {
-            if !parent.as_os_str().is_empty() {
-                fs::create_dir_all(parent).map_err(|e| StateError::PersistenceError(e.to_string()))?;
-            }
-        }
         let payload = SnapshotPayload {
             format_version: SNAPSHOT_FORMAT_VERSION,
             chain_id: signed_transaction::CHAIN_ID.to_owned(),
@@ -129,20 +125,8 @@ impl Ledger {
         };
         let bytes = serde_json::to_vec_pretty(&snapshot)
             .map_err(|e| StateError::PersistenceError(e.to_string()))?;
-        let mut temp = path.as_os_str().to_os_string();
-        temp.push(format!(".tmp-{}", std::process::id()));
-        let temp_path = std::path::PathBuf::from(temp);
-        let write_result = (|| {
-            let mut file = OpenOptions::new().write(true).create(true).truncate(true).open(&temp_path)?;
-            file.write_all(&bytes)?;
-            file.sync_all()?;
-            fs::rename(&temp_path, path)?;
-            Ok::<(), std::io::Error>(())
-        })();
-        if let Err(error) = write_result {
-            let _ = fs::remove_file(&temp_path);
-            return Err(StateError::PersistenceError(error.to_string()));
-        }
+        crate::atomic_file::write_atomic(path, &bytes)
+            .map_err(|error| StateError::PersistenceError(error.to_string()))?;
         Ok(())
     }
 
