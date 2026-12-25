@@ -181,7 +181,7 @@ mod tests {
     fn rejects_snapshot_for_another_chain() {
         let path = temp_path("mempool-chain");
         let config = MempoolConfig::default();
-        save(&path, &Mempool::new(config), config).unwrap();
+        save(&path, &Mempool::new(config)).unwrap();
         let mut snapshot: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         snapshot["payload"]["chain_id"] = serde_json::Value::String("AHMCOIN-OTHER-CHAIN".into());
