@@ -46,15 +46,16 @@ impl Mempool {
     /// ledger state and the already-pending transactions. Contiguous future
     /// nonces are allowed; nonce gaps are not.
     pub fn admit(&mut self, ledger: &Ledger, tx: SignedTransaction) -> Result<(), MempoolError> {
-        verify_signed_transaction(&tx).map_err(|_| MempoolError::InvalidSignature)?;
-        if self.transactions.contains_key(&tx.txid) { return Err(MempoolError::Duplicate); }
+        // Enforce cheap resource limits before hex decoding and signature verification.
         let encoded = serde_json::to_vec(&tx).map_err(|_| MempoolError::StateRejected)?;
         if encoded.len() > self.config.max_transaction_bytes {
             return Err(MempoolError::TransactionTooLarge);
         }
+        if self.transactions.contains_key(&tx.txid) { return Err(MempoolError::Duplicate); }
         if self.transactions.len() >= self.config.max_transactions {
             return Err(MempoolError::Capacity);
         }
+        verify_signed_transaction(&tx).map_err(|_| MempoolError::InvalidSignature)?;
 
         let mut candidates = self.transactions.values().cloned().collect::<Vec<_>>();
         candidates.push(tx.clone());
