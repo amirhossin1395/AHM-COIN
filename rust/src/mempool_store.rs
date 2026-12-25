@@ -169,9 +169,10 @@ mod tests {
         let path = temp_path("mempool-corrupt");
         let config = MempoolConfig::default();
         save(&path, &Mempool::new(config)).unwrap();
-        let mut bytes = std::fs::read(&path).unwrap();
-        bytes.push(b' ');
-        std::fs::write(&path, bytes).unwrap();
+        let mut snapshot: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        snapshot["payload"]["config"]["max_transactions"] = serde_json::json!(5001);
+        std::fs::write(&path, serde_json::to_vec(&snapshot).unwrap()).unwrap();
         assert_eq!(load(&path, &Ledger::new(70).unwrap()).unwrap_err(), MempoolStoreError::Corrupt);
         let _ = std::fs::remove_file(path);
     }
