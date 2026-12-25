@@ -40,3 +40,31 @@ jobs:
       - name: Build SDK
         working-directory: sdk/typescript
         run: npm run build
+
+
+  ahmdev-tooling:
+    name: AHMDev bilingual tooling checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out AHMCOIN
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check out pinned AHMDev 3.0
+        uses: actions/checkout@v4
+        with:
+          repository: amirhossin1395/AHMDev
+          ref: 1cedfcca87e83c48a77ca80328fa202889ae5cba
+          path: ahmdev-source
+      - name: Install pinned AHMDev 3.0
+        run: python -m pip install -e ./ahmdev-source/3.0
+      - name: Validate English AHMDev script
+        run: |
+          ahm check scripts/ahmdev/economic_constants_en.ahmdev
+          ahm run scripts/ahmdev/economic_constants_en.ahmdev
+      - name: Validate Persian AHMDev script
+        run: |
+          ahm check scripts/ahmdev/economic_constants_fa.ahmdev
+          ahm run scripts/ahmdev/economic_constants_fa.ahmdev
