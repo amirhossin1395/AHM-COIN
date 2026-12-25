@@ -9,7 +9,7 @@ The Rust core exposes `save_mempool(path, &pool)` and `load_mempool(path, &ledge
 - Versioned JSON payload with the configured transaction and byte limits.
 - Chain ID is embedded and checked on load.
 - SHA-256 checksum detects accidental payload corruption. It is not a MAC or digital signature and does not protect against a malicious file rewrite.
-- Save writes a temporary file, flushes it with `sync_all`, then renames it over the destination.
+- Save uses a uniquely created sibling temporary file (`create_new`), flushes it with `sync_all`, atomically renames it over the destination, and syncs the parent directory on Unix. Concurrent writers in one process do not share or truncate the same staging file.
 - Load treats the file as untrusted input and revalidates every signed transaction against the supplied current ledger.
 - Nonce-dependent transactions are reconstructed iteratively, so serialized transaction ordering is not trusted.
 - Wrong-chain, unsupported-version, checksum-invalid, malformed, duplicate, or no-longer-executable snapshots are rejected.
@@ -18,7 +18,7 @@ The Rust core exposes `save_mempool(path, &pool)` and `load_mempool(path, &ledge
 
 `NodeRuntime::open_persistent` restores the snapshot at startup (or creates an empty pool if the file is absent). Accepted local submissions, accepted inbound P2P transactions, and post-block mempool reconciliation write a new snapshot before the staged in-memory pool is committed. The CLI `serve` command uses the sidecar path `<chain-archive>.mempool.json`. A restart test verifies that an accepted transaction is restored; a corruption test verifies startup rejection.
 
-The chain archive and mempool snapshot are separate files, not a single atomic database transaction. A crash between their writes can leave snapshots from different points in time. Startup revalidates transactions against the loaded chain and rejects an invalid snapshot rather than silently trusting it. A transactional database or journal is still needed for stronger crash consistency.
+The shared atomic writer prevents same-process temporary-file collisions, but the chain archive and mempool snapshot are still separate files, not a single atomic database transaction. A crash between their writes can leave snapshots from different points in time. Startup revalidates transactions against the loaded chain and rejects an invalid snapshot rather than silently trusting it. A transactional database or journal is still needed for stronger crash consistency.
 
 ## Example
 
